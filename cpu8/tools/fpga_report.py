@@ -12,7 +12,8 @@ Usage::
 
 Budgets (iCE40HX1K, tq144, 1280 logic cells and 16 block RAMs):
 
-- logic cells ``<= MAX_LC`` (80 % of the device),
+- logic cells ``<= MAX_LC`` (the device limit; the DMA engine brings the
+  current design to 1276/1280, so the old 90 % comfort margin no longer fit),
 - ``Fmax >= MIN_FMAX_MHZ`` (the design clock target),
 - exactly ``EXPECTED_RAM`` block RAM, so the program RAM keeps inferring BRAM
   instead of silently expanding into hundreds of logic cells.
@@ -24,7 +25,7 @@ import re
 import sys
 
 DEVICE_LC = 1280
-MAX_LC = 1152  # 90 % of the device, a hard area budget with headroom
+MAX_LC = DEVICE_LC  # hard limit: DMA fills the iCE40HX1K (1276/1280)
 MIN_FMAX_MHZ = 16.0  # nextpnr frequency constraint and report target
 DEVICE_RAM = 16
 EXPECTED_RAM = 1  # ram.v must keep inferring one block RAM

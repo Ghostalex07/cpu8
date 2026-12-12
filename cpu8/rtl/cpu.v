@@ -89,6 +89,8 @@ module cpu #(
   // ------------------------------------------------------------------
   wire [7:0] rf_rdata_rd;  // read of register rd (port 1)
   wire [7:0] rf_rdata_rs;  // read of register rs (port 2)
+  wire [7:0] rf_reg_a, rf_reg_b, rf_reg_c;  // direct register taps (DMA)
+  wire dma_start, dma_done, dma_busy;  // DMA control
   wire [7:0] alu_a, alu_b, alu_y, alu_y_addr;
   wire alu_c, alu_z, alu_n, alu_v;
   wire [7:0] ram_addr, ram_wdata, ram_rdata;
@@ -151,7 +153,9 @@ module cpu #(
       .sel_in(sel_in),
       .io_op(io_op),
       .io_op_fetch(io_op_fetch),
-      .halted(halted)
+      .halted(halted),
+      .dma_done(dma_done),
+      .dma_start(dma_start)
   );
 
   // ------------------------------------------------------------------
@@ -222,12 +226,38 @@ module cpu #(
                      : (sel_ram_pc ? pc_q
                      : rf_rdata_rd);
 
+  // ------------------------------------------------------------------
+  //  DMA engine.  When busy it takes ownership of the RAM bus; the CPU is
+  //  stalled (control stays in S_DMA_WAIT) until the transfer finishes.
+  // ------------------------------------------------------------------
+  wire [7:0] dma_mem_addr, dma_mem_wdata;
+  wire dma_mem_we;
+
+  dma u_dma (
+      .clk(clk),
+      .rst(rst),
+      .start(dma_start),
+      .src_in(rf_reg_a),
+      .dst_in(rf_reg_b),
+      .len_in(rf_reg_c),
+      .busy(dma_busy),
+      .done(dma_done),
+      .mem_addr(dma_mem_addr),
+      .mem_we(dma_mem_we),
+      .mem_wdata(dma_mem_wdata),
+      .mem_rdata(ram_rdata)
+  );
+
+  wire [7:0] ram_addr_eff = dma_busy ? dma_mem_addr : ram_addr;
+  wire [7:0] ram_wdata_eff = dma_busy ? dma_mem_wdata : ram_wdata;
+  wire       ram_we_eff = dma_busy ? dma_mem_we : ram_we;
+
   ram u_ram (
       .clk(clk),
       .rst(rst),
-      .we(ram_we),
-      .addr(ram_addr),
-      .wdata(ram_wdata),
+      .we(ram_we_eff),
+      .addr(ram_addr_eff),
+      .wdata(ram_wdata_eff),
       .rdata(ram_rdata)
   );
 
@@ -256,7 +286,10 @@ module cpu #(
       .raddr1(rf_raddr1),
       .rdata1(rf_rdata_rd),
       .raddr2(rf_raddr2),
-      .rdata2(rf_rdata_rs)
+      .rdata2(rf_rdata_rs),
+      .reg_a(rf_reg_a),
+      .reg_b(rf_reg_b),
+      .reg_c(rf_reg_c)
   );
 
   // ------------------------------------------------------------------

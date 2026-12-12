@@ -7,7 +7,7 @@
 ;   0xE2           OP_OUT with rs=10: reserved sub-operation (1-byte no-op)
 ;   0xF3           DI: disables interrupts (I is already 0 after reset)
 ;
-; Note: 0xFA 0xF0..0xF2 are now ALUI (ANDI/ORI/XORI) and no longer reserved."
+; Note: 0xFA 0xF0..0xF2 are now ALUI (ANDI/ORI/XORI) and no longer reserved.
 
 LDI A, 0x42
 OUT A               ; 42

@@ -28,7 +28,12 @@ module regfile (
     input  wire [1:0] raddr1,  // address of read port 1 (rs)
     input  wire [1:0] raddr2,  // address of read port 2 (rd)
     output wire [7:0] rdata1,  // value of register raddr1
-    output wire [7:0] rdata2   // value of register raddr2
+    output wire [7:0] rdata2,  // value of register raddr2
+    // Direct (combinational) taps of all four registers, for peripherals
+    // such as the DMA engine that need more than two read ports.
+    output wire [7:0] reg_a,
+    output wire [7:0] reg_b,
+    output wire [7:0] reg_c
 );
 
   // Symbolic names of the register indices.
@@ -59,6 +64,10 @@ module regfile (
   // Combinational read: the value appears as soon as the address changes.
   assign rdata1 = regs[raddr1];
   assign rdata2 = regs[raddr2];
+
+  assign reg_a  = regs[0];
+  assign reg_b  = regs[1];
+  assign reg_c  = regs[2];
 
 endmodule
 

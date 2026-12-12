@@ -544,7 +544,8 @@ the address register with `INC`). Byte 2 packs the `rd` and `rs` indices.
 | `1000`    | `0xF8`| OUT n,rd    | 2     | port n ← rd (§10.9).            |
 | `1001`    | `0xF9`| IN n,rd     | 2     | rd ← port n (§10.9).            |
 | `1010`    | `0xFA`| prefix      | 2     | extended instruction (§10.10).  |
-| `1011-1111` | `0xFB-0xFF` | reserved | 1 | no-op.                        |
+| `1011`    | `0xFB`| DMA         | 1     | block copy (`mem[A..]` → `mem[B..]`, `C` bytes) (§10.12). |
+| `1100-1111` | `0xFC-0xFF` | reserved | 1 | no-op.                        |
 
 ### 10.6 Interrupts
 
@@ -742,8 +743,9 @@ fetches the 3rd byte, `cpu.v` keeps byte 2 of the prefix in an `xop` register,
 the register file has a **second write port** (so `SWAP` writes both registers in
 the same cycle) and the RAM address can be taken from the ALU result (the 9-bit
 `EA` of `LDW`/`STW`), and an `S_EXEC2` state that runs the high byte of the
-16-bit `ADCW`/`SUBW` pairs (the FSM therefore has 8 states, including the
-`S_IN` wait state of the input handshake).
+16-bit `ADCW`/`SUBW` pairs (the FSM therefore has 9 states, including the
+`S_IN` input-handshake wait state and the `S_DMA_WAIT` state that stalls the CPU
+while a `DMA` transfer owns the RAM bus).
 
 E.g.: `NEG A`=`FA 00`, `ADC A,B`=`FA 21`, `SWAP A,C`=`FA 42`, `ROL D`=`FA 5C`,
 `LDW A,[B+3]`=`FA 71 03`, `STW C,[D+4]`=`FA 8B 04`, `TEST A,B`=`FA 91`,
@@ -772,3 +774,40 @@ data is read.
 **Stack pointer wrap.** `SP` is 8 bits: `PUSH` at `SP=0x00` writes `RAM[0x00]`
 and leaves `SP=0xFF`, while `POP` at `SP=0xFF` reads `RAM[0x00]`. The assembler
 guard (`§10.2`) only reserves room for the *image*, not for a runaway stack.
+
+### 10.12 DMA block copy (0xFB)
+
+`DMA` (opcode `0xFB`, 1 byte) copies `C` bytes from `RAM[A..A+C-1]` to
+`RAM[B..B+C-1]`, advancing both pointers (up or down, see overlap below). The
+operands are implicit:
+
+| Register | Meaning |
+|----------|---------|
+| `A`      | source base address |
+| `B`      | destination base address |
+| `C`      | byte count (`0` = no-op) |
+
+The transfer runs inside the CPU (the `dma` module owns the RAM bus) and the
+CPU stalls until it finishes: `2 × C` clock cycles (read setup, write commit
+on this RAM, which registers reads on the falling edge). The registers are
+**not** modified by the transfer, so a program can verify or repeat it.
+Interrupts are not taken while a transfer is in progress.
+
+Source and destination ranges may overlap, with `memmove` semantics: when the
+destination starts inside the forward source window (`(B − A) mod 256 < C`) the
+engine walks the addresses **downwards**, otherwise upwards. This makes
+overlapping copies safe in both directions (including the wrap at `0xFF`
+documented below). A zero length is a true no-op: the engine acknowledges it
+immediately and the CPU resumes without waiting. Addresses are 8-bit and wrap
+modulo 256, so a transfer may cross `0xFF` (for example `A=0xFE`, `B=0x20`,
+`C=4` copies `0xFE, 0xFF, 0x00, 0x01`).
+
+Example: copy 4 bytes from `0x40` to `0x50`:
+
+```asm
+        LDI A, 0x40   ; source
+        LDI B, 0x50   ; destination
+        LDI C, 4      ; count
+        DMA
+        HLT
+```

@@ -242,6 +242,7 @@ MNEMONICOS: Final[set[str]] = (
         "ANDI",
         "ORI",
         "XORI",
+        "DMA",
     }
     | set(OPCODE_ALU)
     | set(CONDICIONES)
@@ -708,6 +709,14 @@ def codificar(
     if mnem == "HLT":
         exigir_operandos(num_linea, mnem, operandos, 0)
         return [0xF0]
+
+    if mnem == "DMA":
+        # Block copy: RAM[B..B+C-1] <- RAM[A..A+C-1].  No operands; the
+        # source/destination/count are the A/B/C registers.  The CPU stalls
+        # until the transfer completes.  A transfer of C bytes takes 2*C
+        # cycles; C == 0 is a no-op.
+        exigir_operandos(num_linea, mnem, operandos, 0)
+        return [0xFB]
 
     if mnem == "RET":
         exigir_operandos(num_linea, mnem, operandos, 0)

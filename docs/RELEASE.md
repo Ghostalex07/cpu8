@@ -5,14 +5,17 @@ checklist used for a tagged CPU8 release. The first numbered release was
 `v1.0.0`; `v1.0.1` added the Pmod hardware demo and the
 reproducible-bitstream check; `v1.0.2` adds the IN wait state, tighter timing,
 the branch coverage budget and the wrapper tests; `v1.1.0` adds the UART
-console, the I/O bus and the programmable timer on the FPGA.
+console, the I/O bus and the programmable timer on the FPGA; `v1.2.0` adds the
+DMA block-copy instruction, the bit-immediate instructions, assembler
+macros/includes, the mini monitor, standalone SPI/watchdog/I2C peripherals and
+the formal proofs for the timer, UART transmitter and DMA.
 
 ## Assets
 
 | Asset | Program | Size | SHA-256 |
 |---|---|---|---|
-| `top.bin` | `countdown` (default demo) | 32,220 B | `f4f71c566b64e472be35db79d0cbd7ea71498c77472cb7e3bfe98dbe246f8be3` |
-| `top_pmod.bin` | `pmod` (endless Pmod loop) | 32,220 B | `7e6cee48dc82af76916e22be889976462b12479228c97ade95ea7c0557f50c8d` |
+| `top.bin` | `countdown` (default demo) | 32,220 B | `384c152314662bb68e4a5b3429b1890b59d91335b2ccf3883503e9e8df130a86` |
+| `top_pmod.bin` | `pmod` (endless Pmod loop) | 32,220 B | `0092b34fbf20d8ead96ce9bf3a0bfa40ceef689fe33ae5ad5dbde5cde0edb9b1` |
 
 Each bitstream has a matching `.sha256` file. `SHA256SUMS` contains both lines
 and can be checked in one command.
@@ -96,15 +99,15 @@ fails even if it still fits and meets timing.
 5. Commit and push `main`.
 6. Create an **annotated** tag and push it:
    ```bash
-   git tag -a v1.0.2 -m "cpu8 v1.0.2: IN handshake, timing and coverage"
+   git tag -a v1.2.0 -m "cpu8 v1.2.0: DMA, ALU immediates and peripherals"
    git push origin main
-   git push origin v1.0.2
+   git push origin v1.2.0
    ```
 7. Create the GitHub release with the assets:
    ```bash
-   gh release create v1.0.2 \
-     --title "cpu8 v1.0.2" \
-     --notes-file /tmp/cpu8-v1.0.2-notes.md \
+   gh release create v1.2.0 \
+     --title "cpu8 v1.2.0" \
+     --notes-file /tmp/cpu8-v1.2.0-notes.md \
      cpu8/build/top.bin \
      cpu8/build/top.bin.sha256 \
      cpu8/build/top_pmod.bin \

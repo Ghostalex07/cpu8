@@ -10,21 +10,28 @@ this document lives at the repository root.
 - **Instruction words**: variable (1, 2 or 3 bytes)
 - **Registers**: A, B, C, D (GPR), PC, SP, IR, operand, flags (Z, C, N, V), register I (IRQ)
 - **ALU**: combinational, with ADD/SUB/AND/OR/XOR/CMP/SHL/SHR operations, the immediate variants ADDI/SUBI/CMPI and MUL/DIV
-- **Control**: synchronous FSM with 8 states (`FETCH`, `OPR`, `OPR2`, `EXEC`, `EXEC2`, `IN`, `IRQ`, `HLT`)
+- **Control**: synchronous FSM with 9 states (`FETCH`, `OPR`, `OPR2`, `EXEC`, `EXEC2`, `IN`, `IRQ`, `HLT`, `DMA_WAIT`)
 - **Stack**: LIFO growing towards lower addresses (see `docs/ISA.md`)
 - **Interrupts**: configurable IRQ vector (`IRQ_VECTOR`), handled once per IRQ cycle; `RETI` restores the saved arithmetic flags (flag `I` stays cleared)
-- **FPGA support**: iCEstick/iCE40HX1K (see `fpga/top.v`); the design **fits** using 1 BRAM for the full 256-byte memory and ~83 % of the HX1K logic cells, closing timing at 26.28 MHz with nextpnr constrained to 16 MHz (the board runs at 12 MHz) using the YoWASP toolchain (yosys 0.69 / nextpnr 0.11; the distro nextpnr 0.6 does not close timing). CI enforces the area/timing budget (`tools/fpga_report.py`).
+- **FPGA support**: iCEstick/iCE40HX1K (see `fpga/top.v`); the design **fits** using 1 BRAM for the full 256-byte memory and 1276/1280 logic cells, closing timing at 23.65 MHz with nextpnr constrained to 16 MHz (the board runs at 12 MHz) using the YoWASP toolchain (yosys 0.69 / nextpnr 0.11; the distro nextpnr 0.6 does not close timing). CI enforces the area/timing budget (`tools/fpga_report.py`).
 
 ## Datapath
 
 The datapath lives mainly in `rtl/cpu.v`. Key elements:
 
 - **PC** (`rtl/pc.v`): synchronous program counter. Supports `reset`, `inc`, `load`. It is loaded with the jump/RET/IRQ address.
-- **Regfile** (`rtl/regfile.v`): bank with 4 registers A,B,C,D. 2 combinational read ports, **2** synchronous write ports with `we`/`we2` (the second one is used by `SWAP rd,rs` to write both registers in the same cycle).
+- **Regfile** (`rtl/regfile.v`): bank with 4 registers A,B,C,D. 2 combinational read ports, **2** synchronous write ports with `we`/`we2` (the second one is used by `SWAP rd,rs` to write both registers in the same cycle), plus direct `reg_a`..`reg_c` taps that feed the DMA engine's implicit operands.
 - **ALU** (`rtl/alu.v`): combinational arithmetic-logic unit. Produces the result and the `Z`, `C`, `N`, `V` flags. It has a `cin` input (the carry/borrow for `ADC`/`SBC` and the bit rotated in by `ROL`/`ROR`, wired to flag `C`, or to the low-byte carry `c16` while executing the high byte of `ADCW`/`SUBW`).
 - **RAM** (`rtl/ram.v`): 256x8 memory. **Synchronous** write with `we` and read **registered on the falling edge** (`mem[addr] → rdata`). Because the data is available mid-cycle, the datapath (which registers on `posedge`) sees it in the same cycle, while the memory can be mapped to **BRAM** (SB_RAM40_4K) instead of distributed logic. Supports `$readmemh` in simulation and initialization for FPGA synthesis.
 - **Internal registers**: `IR` (instruction register), `operand` (auxiliary byte for 2-byte instructions), `xop` (byte 2 of a prefixed `0xFA` instruction, i.e. the extended opcode + register indices), `c16`/`z16` (carry/zero captured from the low byte of the 16-bit pair operations), `flags` (Z,C,N,V), `SP` (stack pointer), `OUT` (output to LEDs/monitor; the CPU also exposes `out_port`, `in_data` and `in_port` for 4 selectable I/O ports). On the iCEstick, `in_data` is the port mux in `fpga/top.v`: port 0 reads the eight data pins of the Pmod connector (internal pull-ups, synchronized to the clock), port 1 the last UART byte received, port 2 the timer pending bit and port 3 the console status (bit 4 = watchdog timeout). The top also drives the LEDs from port 0, the UART (pins 8/9), the timer and watchdog interrupts. Two additional standalone peripheral modules are provided and verified in `rtl/`: `spi_master.v` (SPI mode 0, MSB-first, 8-bit, parameter `DIV`) and `watchdog.v` (programmable watchdog with millisecond period).
 - **Buses**: `addr`, `data_in`, `data_out`, control signals from `control.v`.
+- **DMA engine** (`rtl/dma.v`): standalone block-copy engine driven by the `DMA`
+  instruction (`0xFB`). It takes `A` (source), `B` (destination) and `C` (count)
+  from the register-file taps and owns the RAM bus while active (`cpu.v`
+  multiplexes address/write-data/write-enable with `dma_busy`). Two cycles per
+  byte: read setup and write commit. Copies use `memmove` semantics — the engine
+  walks downwards when the destination overlaps the forward source window —
+  and a zero count acknowledges immediately, so the CPU never stalls forever.
 
 ## Control unit (FSM)
 
@@ -36,10 +43,11 @@ The datapath lives mainly in `rtl/cpu.v`. Key elements:
 |---|---|---|
 | `0` | `FETCH` | Read the instruction from `ram[PC]` → load `IR`. Increment `PC`. Decide the length from the fetched byte: 1 byte → `EXEC`, 2 bytes → `OPR`. If `I=1` and `irq=1`, go to `IRQ`. |
 | `1` | `OPR` | Read the operand from `ram[PC]` → load `operand`. Increment `PC`. Move to `EXEC`. For a prefixed (`0xFA`) instruction this byte is the extended opcode → load `xop`; if its sub-operation is `LDW`/`STW` (7/8) go to `OPR2`, otherwise to `EXEC`. |
-| `5` | `OPR2` | Read the 3rd byte (the displacement of `LDW`/`STW`) from `ram[PC]` → load `operand`. Increment `PC`. Move to `EXEC`. |
+| `5` | `OPR2` | Read the 3rd byte (the displacement of `LDW`/`STW`, or the immediate of `ANDI`/`ORI`/`XORI`) from `ram[PC]` → load `operand`. Increment `PC`. Move to `EXEC`. |
 | `2` | `EXEC` | Execute the operation according to the decode (move data, ALU, branches, stack, I/O). Update flags/registers/RAM as appropriate. For prefixed instructions the sub-operation `xop[7:4]` selects the operation and `xop[3:2]`/`xop[1:0]` are the `rd`/`rs` indices. For `ADCW`/`SUBW` (xop C/D) the FSM then moves to `EXEC2`; for `IN` it moves to `IN`. |
 | `6` | `EXEC2` | Execute the **high byte** of a 16-bit pair operation (`ADCW`/`SUBW`): `pair16_hi` selects the high registers of the pair, `alu_cin` comes from `c16` (the low byte's carry, inverted for the `SUBW` borrow) and the 16-bit flags merge (`Z = z16 & alu_z`). Return to `FETCH`. |
 | `7` | `IN` | Wait state for `IN`: `in_port` was already driven in `OPR`/`EXEC`, and `in_data` is captured and written to `rd` here. The wait gives an external peripheral (and the two-FF synchronizer in `fpga/top.v`) time to settle before the sample. Return to `FETCH`. |
+| `8` | `DMA_WAIT` | The `dma` module owns the RAM bus and copies one byte every two cycles. The CPU stalls here (no fetch, no register/RAM writes, interrupts deferred) until `dma_done`, then returns to `FETCH`. |
 | `3` | `IRQ` | Handle the interrupt: save PC on the stack (PUSH), clear `I`, jump to `IRQ_VECTOR`. Return to FETCH. |
 | `4` | `HLT` | Halted state. The CPU stays in HLT until `reset`. |
 
@@ -161,7 +169,7 @@ See `programs/callret.asm`, `programs/stack.asm` with their `.ref`.
   `step`/`next` (which steps *over* a `CALL`), `continue`, `break` (address or
   label), `watch` (registers, flags or a memory cell), `mem`, `disasm`, `trace`,
   `out`, `reset`, `labels`; printed addresses carry their `.asm` symbol. It also
-  reports cycles: it models the 8-state FSM of `rtl/control.v`
+  reports cycles: it models the 9-state FSM of `rtl/control.v`
   (`FETCH + EXEC` = 2 cycles for 1-byte instructions, `FETCH + OPR + EXEC` = 3 for
   2-byte ones, `FETCH + OPR + OPR2 + EXEC` = 4 for the 3-byte `LDW`/`STW`,
   `FETCH + OPR + EXEC + EXEC2` = 4 for the pair ops `ADCW`/`SUBW`,

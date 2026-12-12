@@ -1,0 +1,17 @@
+[options]
+mode bmc
+depth 32
+
+[engines]
+smtbmc z3
+
+[script]
+read_verilog -formal rtl/dma.v dma_fv.sv
+hierarchy -top dma_fv
+proc
+flatten
+prep -top dma_fv
+
+[files]
+rtl/dma.v ../rtl/dma.v
+dma_fv.sv dma_fv.sv

@@ -5,9 +5,63 @@ Changes are grouped under *Unreleased* until a tag is cut.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-12
+
 ### Added
 
-- **UART console, I/O bus and programmable timer on the FPGA**: `fpga/top.v` now
+- **DMA block copy (`DMA`, opcode `0xFB`)**: a one-byte instruction that copies
+  `C` bytes from `RAM[A]` to `RAM[B]` with implicit operands (`A` source, `B`
+  destination, `C` count) and `memmove` semantics, so overlapping ranges are
+  safe in both directions and addresses wrap modulo 256. The dedicated
+  `rtl/dma.v` engine owns the RAM bus while the CPU waits in the new
+  `S_DMA_WAIT` state; a zero count is acknowledged immediately and interrupts
+  are deferred until the transfer completes. Covered by `tb/dma_tb.v`,
+  `programs/dmatest.asm` and the `formal/dma.sby` proof.
+- **Bit-immediate instructions `ANDI`, `ORI`, `XORI`** (prefixed `0xFA`,
+  sub-operation `0xF`, three bytes). RTL (`control.v`/`cpu.v`), ISS,
+  disassembler, assembler and `docs/OPCODES.md` are updated; verified by
+  `programs/anditest.asm`.
+- **Assembler macros and includes**: `.include "file"` (relative to the source
+  file, recursive) and `.macro` / `.endmacro` with `\param` and `\1..\9`
+  substitution. Documented in `docs/ISA.md`.
+- **Standalone peripherals**: `rtl/spi_master.v` (SPI mode 0, MSB-first, 8-bit,
+  parameter `DIV`), `rtl/watchdog.v` (programmable millisecond watchdog with a
+  level interrupt) and `rtl/i2c_master.v` (single-byte I2C master with
+  open-drain `sda`/`scl`), each with a testbench (`spi_tb`, `watchdog_tb`,
+  `i2c_master_tb`). On the board the watchdog is programmed through port 3 and
+  shares the CPU interrupt line with the timer.
+- **Mini serial monitor** (`programs/monitor.asm`): prints a banner, echoes every
+  received byte and answers `H` with a help line. Covered end-to-end by
+  `tb/top_monitor_tb.v`, which sends `H` over the UART and checks the reply.
+- **Formal properties for the timer, UART transmitter and DMA**
+  (`formal/timer.sby`, `formal/uart_tx.sby`, `formal/dma.sby` and their
+  `*_fv.sv` harnesses): zero period disables the timer interrupt, writes clear
+  it and it is sticky otherwise; the UART stays idle-high, accepts `start` only
+  when idle and finishes a frame within ten bit periods; DMA never writes
+  outside a transfer, acknowledges every start exactly once and respects the
+  `2*C + 3` cycle bound. The control proof was updated for the three-byte
+  ALU-immediate group, `S_IN`, `S_DMA_WAIT` and the new DMA handshake.
+- **Low-power clock gating**: once the CPU reaches `HLT`, `fpga/top.v` freezes
+  its clock (`cpu_clk = clk & (rst | ~halted)`), reducing dynamic power while
+  the peripherals keep running.
+
+### Changed
+
+- **CI test matrix**: the `test` job now runs on both `ubuntu-22.04` and
+  `ubuntu-24.04` (`fail-fast: false`) to catch Verilator differences.
+- **FSM documentation**: the control unit is documented as nine states,
+  including `S_IN` and `S_DMA_WAIT`, and the prefixed-instruction flow now
+  mentions the ALU-immediate third byte.
+- **FPGA area budget**: `tools/fpga_report.py` now enforces the 1280-LC device
+  limit instead of a 90 % comfort margin, because the DMA engine brings the
+  design to 1276/1280 LCs at 23.65 MHz. It still fails if the design does not
+  fit or misses the 16 MHz timing target.
+
+## [1.1.0] - 2026-11-04
+
+### Added
+
+- **UART console, I/O bus and programmable timer on the FPGA**: `fpga/top.v`
   decodes the four CPU ports: port 0 drives the LEDs / reads the Pmod byte,
   port 1 starts a UART transmission on the FT2232H channel B (FPGA pin 8 TX,
   pin 9 RX, 115200 8N1) and reads the last received byte, port 2 programs a
@@ -18,40 +72,14 @@ Changes are grouped under *Unreleased* until a tag is cut.
   `programs/uart_echo.asm` and `programs/timer.asm`. New testbenches:
   `uart_tx_tb`, `uart_rx_tb`, `timer_tb`, `top_uart_tb`, `top_timer_tb`.
 - **I/O port map documented** in `docs/ISA.md` §10.9 and `docs/FPGA.md`.
-- **New standalone peripherals**: `rtl/spi_master.v` (SPI mode 0, MSB-first,
-  8-bit, parameter `DIV`), `rtl/watchdog.v` (programmable millisecond watchdog
-  with a level interrupt) and `rtl/i2c_master.v` (single-byte I2C master with
-  open-drain `sda`/`scl`), each with a testbench (`spi_tb`, `watchdog_tb`,
-  `i2c_master_tb`). On the board the watchdog is programmed through port 3 and
-  shares the CPU interrupt line with the timer.
-- **Bit-immediate instructions `ANDI`, `ORI`, `XORI`** (prefixed `0xFA`,
-  sub-operation `0xF`, three bytes). RTL (`control.v`/`cpu.v`), ISS,
-  disassembler, assembler and `docs/OPCODES.md` are updated; verified by
-  `programs/anditest.asm`.
-- **Assembler macros and includes**: `.include "file"` (relative to the source
-  file, recursive) and `.macro` / `.endmacro` with `\param` and `\1..\9`
-  substitution. Documented in `docs/ISA.md`.
-- **Mini serial monitor** (`programs/monitor.asm`): prints a banner, echoes every
-  received byte and answers `H` with a help line. Covered end-to-end by
-  `tb/top_monitor_tb.v`, which sends `H` over the UART and checks the reply.
-- **Low-power clock gating**: once the CPU reaches `HLT`, `fpga/top.v` freezes
-  its clock (`cpu_clk = clk & (rst | ~halted)`), reducing dynamic power while
-  the peripherals keep running.
-- **Formal properties for the timer** (`formal/timer.sby` / `timer_fv.sv`):
-  zero period disables the interrupt, a write clears it and it is sticky
-  otherwise. The control proof was updated for the three-byte ALU-immediate
-  group.
-
-### Changed
-
-- **CI test matrix**: the `test` job now runs on both `ubuntu-22.04` and
-  `ubuntu-24.04` (`fail-fast: false`) to catch Verilator differences.
 
 ### Changed
 
 - `MAX_LC` raised from 1024 to 1152 (90 % of the device) to fit the new
-  peripherals: the design now uses 1064/1280 LCs, Fmax 26.28 MHz.
+  peripherals: the design used 1064/1280 LCs, Fmax 26.28 MHz.
 - Bitstream goldens refreshed (`top.bin`, `top_pmod.bin`) for the new top.
+
+## [1.0.2] - 2026-10-22
 
 ### Added
 
@@ -88,8 +116,8 @@ Changes are grouped under *Unreleased* until a tag is cut.
   it explicitly. New ISS tests cover borrow, ADCW and SUBW chaining.
 - **ALU timing**: a dedicated `y_addr` adder drives `ram_addr`, removing the
   multiplier/divider from the LDW/STW address cone. nextpnr is constrained to
-  16 MHz; the current build uses 870/1280 LCs (68 %) and reaches 25.45 MHz.
-  Both release bitstream hashes are regenerated.
+  16 MHz; the build at that point used 870/1280 LCs (68 %) and reached
+  25.45 MHz. Both release bitstream hashes are regenerated.
 - **Assembler expressions and errors**: 16-bit `.equ` constants, `term +/- term`
   expressions in immediates, addresses and `.org`, `[label+3]` indexing, range
   checks with the offending expression, source-line context in errors, and

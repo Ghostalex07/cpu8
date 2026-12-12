@@ -391,6 +391,14 @@ class ISS:
             elif instr == 0xF9:  # IN n,rd (port n)
                 d, n = (opnd >> 2) & 3, opnd & 3
                 reg[d] = self.in_fn(n)
+            elif instr == 0xFB:  # DMA: mem[B..B+C-1] <- mem[A..A+C-1]
+                src, dst, n = reg[0], reg[1], reg[2]
+                # memmove semantics: walk backwards when the destination
+                # starts inside the forward source window.
+                step = -1 if ((dst - src) & MASK) < n else 1
+                indices = range(n - 1, -1, -1) if step < 0 else range(n)
+                for i in indices:
+                    self.mem[(dst + i) & MASK] = self.mem[(src + i) & MASK]
             # 0xFA itself is decoded above, in the `if ext:` branch.
 
         row = (

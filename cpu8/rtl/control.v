@@ -13,7 +13,7 @@
 //      S_FETCH  -> (flag_i && irq) ? S_IRQ : (needs_operand ? S_OPR : S_EXEC)
 //      S_IRQ    -> S_FETCH             (pushes the PC and jumps to the vector)
 //      S_OPR    -> (prefixed and subop 7/8/F) ? S_OPR2 : S_EXEC
-//      S_OPR2   -> S_EXEC              (3rd byte of LDW/STW)
+//      S_OPR2   -> S_EXEC              (3rd byte of LDW/STW/ALUI)
 //      S_EXEC   -> (IN ? S_IN : ADCW/SUBW ? S_EXEC2 : (instr == HLT ? S_HLT : S_FETCH))
 //      S_IN     -> S_FETCH              (IN: capture in_data)
 //      S_EXEC2  -> S_FETCH              (high byte of ADCW/SUBW)
@@ -58,6 +58,7 @@ module control (
     input wire       flag_v,   // V (signed overflow, two's complement)
     input wire       flag_i,   // interrupts enabled (set by EI)
     input wire       irq,      // interrupt request (level, active high)
+    input wire       dma_done, // DMA engine finished (pulse)
 
     output reg       ir_ld,         // IR <= RAM[PC]
     output reg       opr_ld,        // operand <= RAM[PC]
@@ -101,7 +102,8 @@ module control (
     output reg       io_op,         // port bus: the port is in operand[1:0]
     output reg       io_op_fetch,   // S_OPR: the port is in fetched[1:0] (early)
 
-    output wire halted  // 1 when the CPU is stopped (after HLT)
+    output wire halted,    // 1 when the CPU is stopped (after HLT)
+    output reg  dma_start  // one-cycle pulse to start a DMA transfer
 );
 
   // --- Opcode codes (match docs/ISA.md) ---
@@ -133,14 +135,15 @@ module control (
   // Prefix byte that introduces an extended (Phase 12) instruction.
   localparam [7:0] EXT = 8'hFA;
 
-  localparam [2:0] S_FETCH  = 3'd0,
-                     S_OPR    = 3'd1,
-                     S_EXEC   = 3'd2,
-                     S_IRQ    = 3'd3,
-                     S_HLT    = 3'd4,
-                     S_OPR2   = 3'd5,   // 3rd byte of a prefixed instruction
-  S_EXEC2 = 3'd6,  // high byte of ADCW/SUBW
-  S_IN = 3'd7;  // IN: wait for the selected input port to settle
+  localparam [3:0] S_FETCH  = 4'd0,
+                     S_OPR    = 4'd1,
+                     S_EXEC   = 4'd2,
+                     S_IRQ    = 4'd3,
+                     S_HLT    = 4'd4,
+                     S_OPR2   = 4'd5,   // 3rd byte of a prefixed instruction
+  S_EXEC2 = 4'd6,  // high byte of ADCW/SUBW
+  S_IN = 4'd7,  // IN: wait for the selected input port to settle
+  S_DMA_WAIT = 4'd8;  // DMA transfer in progress (CPU stalled)
 
   // --- Instruction fields ---
   wire [3:0] opcode = instr[7:4];
@@ -186,6 +189,7 @@ module control (
 
   // HLT is exactly 0xF0: group 0xF includes RET/EI/DI/indirect.
   wire is_hlt = (instr == 8'hF0);
+  wire is_dma = (instr == 8'hFB);
 
 
   // IN has a wait state so that `in_port` is stable before `in_data` is
@@ -199,7 +203,7 @@ module control (
   wire is_ext = (instr == EXT);
 
   // --- State register ---
-  reg [2:0] state, nstate;
+  reg [3:0] state, nstate;
 
   always @(posedge clk) begin
     if (rst) state <= S_FETCH;
@@ -253,6 +257,7 @@ module control (
     sel_ram_fl   = 1'b0;
     pair16_ld    = 1'b0;
     pair16_hi    = 1'b0;
+    dma_start    = 1'b0;
 
     case (state)
 
@@ -616,6 +621,8 @@ module control (
                 ind   = 1'b1;
                 io_op = 1'b1;  // keep the selected port visible in S_EXEC/S_IN
                 // The register write happens in S_IN (see below).
+              end else if (instr == 8'hFB) begin  // DMA: block copy mem[A]->mem[B], C bytes
+                dma_start = 1'b1;
               end
               // 0xF0 HLT: the FSM stops via is_hlt
             end
@@ -629,10 +636,10 @@ module control (
         // ADCW/SUBW need a 2nd EXEC cycle for the high byte of the pair;
         // IN needs a wait state for the input port to settle.  Everything
         // else finishes here.
-        nstate = is_in ? S_IN
-                       : (is_ext && (xsub == 4'hC || xsub == 4'hD))
-                           ? S_EXEC2
-                           : (is_hlt ? S_HLT : S_FETCH);
+        nstate = is_dma ? S_DMA_WAIT :
+                 is_in ? S_IN :
+                 (is_ext && (xsub == 4'hC || xsub == 4'hD)) ? S_EXEC2 :
+                 is_hlt ? S_HLT : S_FETCH;
       end
 
       // ---- IN wait state: capture the data and write the register ----
@@ -649,6 +656,12 @@ module control (
           io_op = 1'b1;  // keep in_port driven while in_data is sampled
         end
         nstate = S_FETCH;
+      end
+
+      // ---- DMA wait: CPU stalled while the DMA engine transfers ----
+      S_DMA_WAIT: begin
+        if (dma_done) nstate = S_FETCH;
+        else nstate = S_DMA_WAIT;
       end
 
       // ---- Second execute cycle: high byte of ADCW/SUBW ----

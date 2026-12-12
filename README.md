@@ -22,10 +22,10 @@ can run entirely **without hardware**, using `iverilog` and/or `verilator`.
 - **Registers**: `A`, `B`, `C`, `D` (8 bits) and, inside the CPU, `PC`, `SP`,
   `IR`, `operand` and the flags **Z** (zero), **C** (carry/no-*borrow*), **N**
   (negative), **V** (signed overflow) and **I** (interrupts).
-- **Control unit** implemented as a **7-state FSM**
+- **Control unit** implemented as a **9-state FSM**
   (`FETCH` → `OPR` → (`OPR2`) → `EXEC` (→ `EXEC2` for the 16-bit pair ops), plus
-  `IRQ` and `HLT`). The length (1, 2 or 3 bytes) is decided in `FETCH`; there is
-  no decode state.
+  `IRQ`, `HLT`, `IN` (input-port wait state) and `DMA_WAIT`). The length (1, 2 or
+  3 bytes) is decided in `FETCH`; there is no decode state.
 - **ALU** built from a single **9-bit adder** that performs both `ADD` and
   `SUB`/`CMP` (via `a + ~b + 1`), with full flag computation and a carry input for
   `ADC`/`SBC`/`ROL`/`ROR` (and for the high byte of `ADCW`/`SUBW`).
@@ -33,10 +33,13 @@ can run entirely **without hardware**, using `iverilog` and/or `verilator`.
   register-indirect), arithmetic and logic, shifts, `INC`/`DEC`, stack
   (`PUSH`/`POP`), subroutines (`CALL`/`RET`), unconditional and conditional
   branches (unsigned and signed/status), **hardware `MUL`/`DIV`**, **port I/O**
-  (`IN`/`OUT`), **interrupts** (`EI`/`DI`) and the **`0xFA`-prefixed extended
-  instructions** (`NEG`, `NOT`, `ADC`, `SBC`, `SWAP`, `ROL`, `ROR`, `TEST`,
-  `PUSHF`, `POPF`, 16-bit `ADCW`/`SUBW` and `LDW`/`STW`).
-- **Custom two-pass assembler** with `.org`, `.db`, `.dw` and `.equ` directives.
+  (`IN`/`OUT`), **interrupts** (`EI`/`DI`), **`DMA` block copy** (memmove
+  semantics, overlapping ranges and wrap-around) and the **`0xFA`-prefixed
+  extended instructions** (`NEG`, `NOT`, `ADC`, `SBC`, `SWAP`, `ROL`, `ROR`,
+  `TEST`, `PUSHF`, `POPF`, bit-immediate `ANDI`/`ORI`/`XORI`, 16-bit
+  `ADCW`/`SUBW` and `LDW`/`STW`).
+- **Custom two-pass assembler** with `.org`, `.db`, `.dw`, `.equ`, `.include`
+  and `.macro`/`.endmacro` directives (with `\param` and `\1..\9` substitution).
 - **Verification**: module testbenches, per-program output comparison against a
   golden reference (`.ref`), byte/trace hash regression, assemble→disassemble→
   assemble *round-trip*, and **differential fuzzing** that compares the RTL
@@ -195,15 +198,15 @@ The project relies on several layers of checking, all runnable locally:
   annotated report (line, toggle, branch and FSM-state coverage) under
   `build/verilator-cov/`. The target fails if line coverage drops below 95 %
   or the BRDA toggle/branch coverage below 95.5 %
-  (`tools/coverage_report.py`); the demo suite currently reaches 100 % (613/613
-  lines) and 98.2 % of the BRDA points, with the structurally unreachable
+  (`tools/coverage_report.py`); the demo suite currently reaches 98.2 % (690/703
+  lines) and 96.2 % of the BRDA points, with the structurally unreachable
   decoder defaults and reserved flag bits marked by justified `coverage_off`
   pragmas.
 - **FPGA synthesis** (`make fpga`): yosys, `nextpnr-ice40` and `icepack` build a
   bitstream for the iCEstick (iCE40HX1K). `make fpga-check` — and a dedicated CI
   job — fails if the design outgrows the area budget or misses the 16 MHz timing
-  budget (`tools/fpga_report.py`); the current build uses 1064/1280 logic cells
-  and closes at 26.28 MHz with nextpnr constrained to 16 MHz. The job installs
+  budget (`tools/fpga_report.py`); the current build uses 1276/1280 logic cells
+  and closes at 23.65 MHz with nextpnr constrained to 16 MHz. The job installs
   the pinned YoWASP wheels instead of the distro packages: they are the
   toolchain the bitstreams are calibrated against, while the older distro
   nextpnr does not close the 16 MHz constraint and would make the area/timing

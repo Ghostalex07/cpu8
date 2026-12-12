@@ -2,7 +2,7 @@
 #
 # The Ubuntu 24.04 toolchain is NOT used on purpose: distro nextpnr 0.6 does
 # not close the 16 MHz constraint, while these wheels carry the yosys/nextpnr
-# the design is calibrated against (870/1280 LCs at 25.45 MHz).  Versions are
+# the design is calibrated against (1276/1280 LCs at 23.65 MHz).  Versions are
 # pinned for reproducibility; bump them deliberately when a new release is
 # known to still fit.
 #

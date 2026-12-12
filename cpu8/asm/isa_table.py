@@ -660,6 +660,22 @@ INSTRUCCIONES: Final[tuple[Instruccion, ...]] = (
         desensamblado="DI",
     ),
     Instruccion(
+        mnemonico="DMA",
+        forma="",
+        pagina=0xF,
+        bajo=0b1011,
+        byte2=None,
+        regla="0xFB",
+        banderas="—",
+        descripcion=(
+            "Block copy: RAM[B..B+C-1] <- RAM[A..A+C-1]. Uses registers A "
+            "(source), B (destination) and C (count); the registers are not "
+            "modified. The CPU stalls 2 cycles per byte; C = 0 is a no-op."
+        ),
+        muestra="DMA",
+        desensamblado="DMA",
+    ),
+    Instruccion(
         mnemonico="LD",
         forma="rd, [rs]",
         pagina=0xF,

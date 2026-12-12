@@ -132,6 +132,7 @@ The flags appearing in the *Flags* column are those that the instruction **modif
 | `RET` | `0xF1` — `0xF1` | 1 | — | — | Return from subroutine: PC <- pop (does not change flags). |
 | `EI` | `0xF2` — `0xF2` | 1 | — | I | Enable interrupts (I <- 1). |
 | `DI` | `0xF3` — `0xF3` | 1 | — | I | Disable interrupts (I <- 0). |
+| `DMA` | `0xFB` — `0xFB` | 1 | — | — | Block copy: RAM[B..B+C-1] <- RAM[A..A+C-1]. Uses registers A (source), B (destination) and C (count); the registers are not modified. The CPU stalls 2 cycles per byte; C = 0 is a no-op. |
 | `LD` | `0xF4 0x06` — `0xF4 ; byte2 = (rd<<2) + rs` | 2 | rd, [rs] | — | Indirect load: rd <- RAM[rs]. |
 | `ST` | `0xF5 0x0E` — `0xF5 ; byte2 = (rd<<2) + rs` | 2 | rd, [rs] | — | Indirect store: RAM[rs] <- rd. |
 | `MUL` | `0xF6 0x01` — `0xF6 ; byte2 = (rd<<2) + rs` | 2 | rd, rs | Z C N V | rd <- (rd * rs)[7:0]; C=1 if it does not fit in 8 bits (V=0). |

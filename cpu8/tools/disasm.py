@@ -215,6 +215,8 @@ def decodificar(mem: list[int], i: int) -> tuple[str, int]:
             return "EI", 1
         if b == 0xF3:
             return "DI", 1
+        if b == 0xFB:
+            return "DMA", 1
         if 0xF4 <= b <= 0xF9 and sig > 0x0F:
             # Only the low nibble of the 2nd byte is used (rd/rs/port): the
             # high bits are ignored by the RTL, so keep the bytes with .db.

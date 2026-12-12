@@ -14,8 +14,10 @@ make wave PROG=programs/countdown  # Opens GTKWave
 
 | Program | Purpose | What it checks |
 |---|---|---|
+| `anditest.asm` | Bit-immediate instructions `ANDI`/`ORI`/`XORI` | Applies the three immediate logic operations to `A` and prints the results. |
 | `callret.asm` | Calls/subroutines with `CALL`/`RET` | Correct return flow after a subroutine. |
 | `countdown.asm` | Countdown loop | Conditional/unconditional branches, loops. |
+| `dmatest.asm` | `DMA` block copy | Forward, overlapping (`memmove`) and zero-length transfers; checks the copied bytes and that `C=0` leaves the destination untouched. |
 | `extensions.asm` | ISA extensions (Phase 8) | Immediates `ADDI`/`SUBI`/`CMPI`, indexed `LD/ST [rs+off]` (incl. negative offset) and signed (`JLT/JGE/JLE/JGT`) and status (`JVS/JVC/JMI/JPL`) branches. |
 | `extensions3.asm` | Extended instructions behind the `0xFA` prefix (Phase 12) | `NEG`, `NOT`, `ADC`, `SBC`, `SWAP`/`XCHG`, `ROL`, `ROR` and 16-bit `LDW`/`STW`, including the carry/borrow and the address bit 8 going to `C`. |
 | `extensions4.asm` | Rest of the `0xFA` prefix (Phase 12) | Flags-only `TEST`, `PUSHF`/`POPF` (flags byte on the stack) and the 16-bit pair ops `ADCW`/`SUBW` over `A:B` and `C:D`, including the carry/borrow chain and the 16-bit `Z`. |
@@ -25,6 +27,7 @@ make wave PROG=programs/countdown  # Opens GTKWave
 | `indirect.asm` | Indirect addressing `[rs]` | Register-indirect load/store. |
 | `irq.asm` | Hardware interrupt | IRQ handling with `IRQ_VECTOR=0x10`. Verifies it is handled **once**; the handler returns with `RETI`, which restores `C,Z,N,V`. |
 | `logic.asm` | Bitwise and shift instructions | `OR`/`XOR` (Z/N from the result), `SHL`/`SHR` (the displaced bit goes to `C`) and `ROL`/`ROR` rotating **through** `C`, including the round trip `0x40 -> 0x81 -> 0x40`. |
+| `monitor.asm` | iCEstick serial monitor | Prints a banner, echoes received bytes and answers `H` with a help line. Endless loop; covered by `tb/top_monitor_tb.v` and buildable with `make fpga FPGA_PROG=monitor`. |
 | `multiply.asm` | Multiplication by repeated addition | Algorithm with loops and an accumulator. |
 | `muldiv.asm` | Hardware `MUL`/`DIV` (Phase 9) | Multiplication, overflow (`C=1`), division and division by zero (`C=1`). |
 | `inout.asm` | `IN` input and port output `OUT n, rd` (Phase 9) | Reads the input port and writes to ports 0/1/2. |
@@ -36,7 +39,7 @@ make wave PROG=programs/countdown  # Opens GTKWave
 | `primes.asm` | Primes below 32 (trial division) | Nested loops + RAM cells; uses `DIV`/`MUL` for the remainder. |
 | `sort.asm` | Sorts an array with bubble sort | `.db` directive for the data and indexed `[B+off]`; sorts in place. |
 | `stack.asm` | `PUSH`/`POP` + `RET` operations | Correct stack use and address recovery. |
-| `reserved.asm` | Reserved encodings are no-ops | Executes reserved opcodes (`0xE2`, `0xFA 0xF0`) and `DI`, showing that they decode as backward-compatible no-ops and covering the decoder's defensive `default:` branches. |
+| `reserved.asm` | Reserved encodings are no-ops | Executes a reserved `OUT` sub-operation (`0xE2`) and `DI`, showing that unknown encodings decode as backward-compatible no-ops and covering the decoder's defensive `default:` branches. |
 
 ## Associated files
 
