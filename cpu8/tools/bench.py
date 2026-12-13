@@ -26,7 +26,7 @@ for _sub in ("tools", "asm"):
 import debugger  # noqa: E402
 
 PROG_DIR = _ROOT / "programs"
-SKIP = {"monitor", "pmod", "timer", "uart_echo"}
+SKIP = {"monitor", "pmod", "timer", "uart_echo", "hello"}
 DEFAULT_PROGRAMS = sorted(p.stem for p in PROG_DIR.glob("*.hex") if p.stem not in SKIP)
 
 

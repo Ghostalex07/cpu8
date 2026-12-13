@@ -176,13 +176,16 @@ The host side is `tools/console.py` (standard library only, no pyserial):
 
 ```bash
 make console                                  # interactive monitor (Ctrl-] exits)
-make console ARGS="load programs/anditest.hex --origin 0xB0"
+make console ARGS="load programs/hello.hex --origin 0xB0 --verify"
+make console ARGS="verify programs/hello.hex --origin 0xB0"
+make console ARGS="peek 0xB0"
 make console ARGS="dump --origin 0xB0 --length 16"
 make console ARGS="run --origin 0xB0"
 ```
 
 `PORT=/dev/ttyUSB0` overrides the default device. A loaded program that ends in
-`HLT` stops the CPU, so power-cycle the board to return to the monitor.
+`HLT` stops the CPU, so power-cycle the board to return to the monitor. See
+[`CONSOLE.md`](CONSOLE.md) for the full protocol and examples.
 
 ## Demos
 
@@ -192,7 +195,8 @@ make console ARGS="run --origin 0xB0"
 | `top_pmod.bin` | `pmod.asm` | endless `IN A; OUT A; JMP` loop: the low five bits of the Pmod byte follow the inputs in real time. Open inputs read `0xFF` (all LEDs on); grounding a pin clears its bit. |
 | (build it) | `uart_echo.asm` | prints `CPU8` over the serial port and echoes every received byte back to the host and to the LEDs. Build with `make fpga FPGA_PROG=uart_echo`. |
 | (build it) | `timer.asm` | counts up on the LEDs roughly 20 times per second, driven by the programmable timer interrupt. Build with `make fpga FPGA_PROG=timer`. |
-| (build it) | `monitor.asm` | serial monitor and loader: prints `cpu8`, answers `H`, loads images with `L origin len <data>` and jumps with `G origin`; `tools/console.py` is the host side. Build with `make fpga FPGA_PROG=monitor`. |
+| (build it) | `monitor.asm` | serial monitor and loader: prints `cpu8`, answers `H`, loads images with `L origin len <data>`, reads them back with `R origin len` and jumps with `G origin`; `tools/console.py` is the host side. Build with `make fpga FPGA_PROG=monitor`. |
+| (load it) | `hello.asm` | serial hello world assembled at `0xB0`; load it over the monitor with `make console ARGS="load programs/hello.hex --origin 0xB0 --verify"` and run it with `make console ARGS="run --origin 0xB0"`. |
 
 `fibonacci.asm` and `euclid.asm` are **simulation demos**, not bitstreams:
 they end in `HLT`, and the top turns all LEDs on at `HLT`, so their final value

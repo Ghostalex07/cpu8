@@ -28,9 +28,9 @@ PROGRAMS_DIR = _ASM_DIR.parent / "programs"
 DEMOS = sorted(p.stem for p in PROGRAMS_DIR.glob("*.asm"))
 
 
-def asm(src: str) -> list[int]:
+def asm(src: str, base_dir: Path | None = None) -> list[int]:
     """Assembles and returns the list of bytes (raises AssemblerError on failure)."""
-    salida, _etiquetas, _listado = assembler.ensamblar(src)
+    salida, _etiquetas, _listado = assembler.ensamblar(src, base_dir=base_dir)
     return salida
 
 
@@ -47,7 +47,7 @@ def leer_hex(path: Path) -> list[int]:
 def test_programa_demo_es_byte_identico_al_hex(nombre: str) -> None:
     fuente = (PROGRAMS_DIR / f"{nombre}.asm").read_text()
     esperado = leer_hex(PROGRAMS_DIR / f"{nombre}.hex")
-    assert asm(fuente) == esperado
+    assert asm(fuente, PROGRAMS_DIR) == esperado
 
 
 # ---------------------------------------------------------------------------
@@ -615,6 +615,16 @@ def test_main_escribe_hex_y_devuelve_cero(tmp_path: Path) -> None:
     rc = assembler.main([str(fuente), "-o", str(salida)])
     assert rc == 0
     assert leer_hex(salida) == [0x10, 0x05, 0xE0, 0xF0]
+
+
+def test_main_escribe_la_tabla_de_simbolos(tmp_path: Path) -> None:
+    fuente = tmp_path / "p.asm"
+    fuente.write_text(".equ BASE, 0x10\nstart:\nLDI A, BASE\nfin: HLT\n")
+    salida = tmp_path / "p.hex"
+    simbolos = tmp_path / "p.sym"
+    rc = assembler.main([str(fuente), "-o", str(salida), "--symbols", str(simbolos)])
+    assert rc == 0
+    assert simbolos.read_text().splitlines() == ["start=0x00", "fin=0x02"]
 
 
 def test_main_devuelve_uno_con_error(tmp_path: Path) -> None:

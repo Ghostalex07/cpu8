@@ -5,6 +5,23 @@ Changes are grouped under *Unreleased* until a tag is cut.
 
 ## [Unreleased]
 
+### Added
+
+- **Console verification and inspection**: `tools/console.py` gains
+  `load --verify` (write, read back and compare), `verify` (compare memory with
+  a `.hex` file without writing it), `peek` (one byte) and a configurable
+  `--timeout`.
+- **Instruction profiler**: `make profile` reports the hottest program counters
+  and their instruction/cycle share using the same control-FSM cycle model as
+  `make bench`.
+- **Assembly library**: `programs/lib/mem.inc` (`memcpy`/`memset`),
+  `uart_tx.inc` (`uart_putchar`) and `uart_rx.inc` (`uart_getchar`), plus the
+  halt-based `libtest.asm` regression demo and the loader-ready `hello.asm`.
+- **Symbol table output**: `assembler.py --symbols FILE` writes one
+  `NAME=0xADDR` per label, sorted by address.
+- **Guides**: `docs/CONSOLE.md` documents the monitor protocol and console
+  workflow; `docs/TOOLING.md` covers bench, profiling and symbol output.
+
 ## [1.4.0] - 2026-12-13
 
 ### Added

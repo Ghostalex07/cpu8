@@ -34,12 +34,12 @@ import iss  # noqa: E402
 PROG_DIR = RAIZ / "programs"
 
 
-def ensambla_hexa(texto: str) -> list[int]:
-    return assembler.ensamblar(texto)[0]
+def ensambla_hexa(texto: str, base_dir: Path | None = None) -> list[int]:
+    return assembler.ensamblar(texto, base_dir=base_dir)[0]
 
 
-def ejecutar(texto: str, max_steps: int = 5000) -> iss.ISS:
-    m = iss.ISS(ensambla_hexa(texto))
+def ejecutar(texto: str, max_steps: int = 5000, base_dir: Path | None = None) -> iss.ISS:
+    m = iss.ISS(ensambla_hexa(texto, base_dir))
     m.run(max_steps)
     return m
 
@@ -466,7 +466,9 @@ def test_irq_a_nivel_alto_no_se_retoma_tras_reti() -> None:
 
 # pmod.asm is an endless hardware demo (no .ref); top_pmod_tb covers it.
 PROGRAMAS = sorted(
-    p for p in PROG_DIR.glob("*.asm") if p.stem not in {"pmod", "uart_echo", "timer", "monitor"}
+    p
+    for p in PROG_DIR.glob("*.asm")
+    if p.stem not in {"pmod", "uart_echo", "timer", "monitor", "hello"}
 )
 
 
@@ -474,14 +476,14 @@ PROGRAMAS = sorted(
 def test_iss_reproduce_los_ref(asm_path: Path) -> None:
     ref_path = asm_path.with_suffix(".ref")
     esperado = [int(t, 16) for t in ref_path.read_text().split()]
-    programa = ensambla_hexa(asm_path.read_text())
+    programa = ensambla_hexa(asm_path.read_text(), asm_path.parent)
     if asm_path.stem == "irq":
         # Same level-high irq and vector as tb/irq_tb.v.
         m = iss.ISS(programa, irq_at=0, irq_vector=0x10)
         m.run()
         assert m.irqs == 1
     else:
-        m = ejecutar(asm_path.read_text())
+        m = ejecutar(asm_path.read_text(), 5000, asm_path.parent)
     obtenido = [v for v, _ in m.outs]
     assert obtenido == esperado
 

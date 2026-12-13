@@ -75,7 +75,7 @@ MOD_TB   = $(filter-out $(CPU_TB) $(IRQ_TB) $(TRACE_TB) $(DUMP_TB),$(TB_SRCS))
 # irq.asm is excluded: it needs the irq signal, which only irq_tb handles (irqtest).
 # pmod.asm is excluded: it never halts (it is a hardware demo), so it is tested
 # by top_pmod_tb instead of the halt-based program regression.
-PROGS    = $(filter-out $(PROG_DIR)/irq.asm $(PROG_DIR)/pmod.asm $(PROG_DIR)/uart_echo.asm $(PROG_DIR)/timer.asm $(PROG_DIR)/monitor.asm,$(wildcard $(PROG_DIR)/*.asm))
+PROGS    = $(filter-out $(PROG_DIR)/irq.asm $(PROG_DIR)/pmod.asm $(PROG_DIR)/uart_echo.asm $(PROG_DIR)/timer.asm $(PROG_DIR)/monitor.asm $(PROG_DIR)/hello.asm,$(wildcard $(PROG_DIR)/*.asm))
 
 # Default program for sim/wave (without the .asm extension)
 PROG ?= $(PROG_DIR)/countdown
@@ -99,6 +99,7 @@ test: modtests progtests irqtest
 pmodhex: dirs
 	$(PYTHON) $(ASM_DIR)/assembler.py $(PROG_DIR)/pmod.asm
 	$(PYTHON) $(ASM_DIR)/assembler.py $(PROG_DIR)/monitor.asm
+	$(PYTHON) $(ASM_DIR)/assembler.py $(PROG_DIR)/hello.asm
 
 ## --- Individual module tests (ALU, RAM, PC, registers) ---
 ## Each testbench is compiled together with ALL the RTL and run.
@@ -186,9 +187,11 @@ debug:
 
 ## --- Host console for the serial monitor and loader (tools/console.py) ---
 ## `make console` opens the interactive monitor; pass ARGS for load/run, e.g.
-##   make console ARGS="load programs/anditest.hex"
-##   make console ARGS="run --origin 0xB0"
+##   make console ARGS="load programs/hello.hex --origin 0xB0 --verify"
+##   make console ARGS="verify programs/hello.hex --origin 0xB0"
+##   make console ARGS="peek 0xB0"
 ##   make console ARGS="dump --origin 0xB0 --length 16"
+##   make console ARGS="run --origin 0xB0"
 ## The port defaults to /dev/ttyUSB1 and can be overridden with PORT=.
 console: dirs
 	$(PYTHON) $(TOOLS_DIR)/console.py $(if $(PORT),--port $(PORT),) $(if $(ARGS),$(ARGS),monitor)
@@ -196,6 +199,10 @@ console: dirs
 ## --- Cycle-cost benchmark over the halt-based demo programs ---
 bench:
 	$(PYTHON) $(TOOLS_DIR)/bench.py $(ARGS)
+
+## --- Instruction/cycle profile of the halt-based demo programs ---
+profile:
+	$(PYTHON) $(TOOLS_DIR)/profile.py $(ARGS)
 
 ## --- Tests for the Python tools (assembler + ISA table + disassembler + ISS + debugger) ---
 pytools:
@@ -426,7 +433,7 @@ formal: dirs
 clean:
 	rm -rf $(BUILD) $(FORMAL_DIR)/*/ $(FPGA_DIR)/program.hex
 
-.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug console bench \
+.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug console bench profile \
 	pytools lint docs docs-check difftest difftest-long regress regress-update verilator \
 	coverage vlint vlint-top fmt fmt-check fpga fpga-check fpga-repro release-assets formal clean help check
 
@@ -455,6 +462,7 @@ help:
 	@echo "make debug PROG=programs/<name>    (interactive debugger: step/breakpoints/watch)"
 	@echo "make console [ARGS=...] [PORT=...] (serial monitor/loader; default: monitor)"
 	@echo "make bench                         (cycle cost and CPI of the halting demos)"
+	@echo "make profile [ARGS=...]            (hottest program counters and cycles)"
 	@echo "make pytools                       (pytest: assembler, ISA table, disassembler, ISS, debugger, reports)"
 	@echo "make lint                          (ruff: lint of the Python code)"
 	@echo "make docs                          (regenerates docs/OPCODES.md from the ISA table)"

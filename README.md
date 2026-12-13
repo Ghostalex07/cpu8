@@ -76,6 +76,7 @@ make fpga-check  # FPGA synthesis + area/timing budget
 make flash       # build + program the iCEstick (needs iceprog)
 make console     # host console for the serial monitor/loader
 make bench       # cycle cost and CPI of the halting demos
+make profile     # hottest program counters of the halting demos
 make fpga-repro  # fpga-check + verify the committed bitstream SHA-256
 make release-assets  # build the release bitstreams and their checksums
 make fpga FPGA_PROG=pmod  # Pmod input demo bitstream (see docs/FPGA.md)
@@ -174,6 +175,8 @@ The ISA includes:
 - Opcode table (with *bytes*, operands and flags): **[`cpu8/docs/OPCODES.md`](cpu8/docs/OPCODES.md)**,
   generated automatically from `cpu8/asm/isa_table.py` with `make docs`
   (`make docs-check` verifies it is up to date).
+- Serial monitor, loader and host console: **[`docs/CONSOLE.md`](docs/CONSOLE.md)**.
+- Benchmarks, profiling and symbol tables: **[`docs/TOOLING.md`](docs/TOOLING.md)**.
 
 ---
 

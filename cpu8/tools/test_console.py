@@ -84,3 +84,24 @@ def test_read_frame() -> None:
         console.read_frame(0xB0, 0)
     with pytest.raises(ValueError, match="past the 256-byte memory"):
         console.read_frame(0xF0, 0x11)
+
+
+def test_verify_image_accepts_equal_data() -> None:
+    console.verify_image(0xB0, b"\x11\x22", b"\x11\x22")
+
+
+def test_verify_image_reports_the_first_difference() -> None:
+    with pytest.raises(console.ProtocolError, match="0xb2: expected 33, got 44"):
+        console.verify_image(0xB0, b"\x11\x22\x33", b"\x11\x22\x44")
+
+
+def test_verify_image_rejects_length_mismatch() -> None:
+    with pytest.raises(console.ProtocolError, match="length mismatch"):
+        console.verify_image(0xB0, b"\x11\x22", b"\x11")
+
+
+def test_parser_exposes_verify_and_peek() -> None:
+    parser = console.build_parser()
+    assert parser.parse_args(["verify", "x.hex"]).func is console.cmd_verify
+    assert parser.parse_args(["peek", "0xB0"]).address == 0xB0
+    assert parser.parse_args(["load", "x.hex", "--verify"]).verify is True

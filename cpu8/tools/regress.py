@@ -44,10 +44,10 @@ GOLDEN = RAIZ / "tools" / "golden"
 TRACES = GOLDEN / "traces"
 # irq.asm needs the irq signal (covered by `make irqtest`); with irq=0 its trace
 # adds nothing, so it is excluded from the trace check (not from the bytes one).
-TRACE_EXCLUIDOS = {"irq", "uart_echo", "timer", "monitor"}
+TRACE_EXCLUIDOS = {"irq", "uart_echo", "timer", "monitor", "hello"}
 # pmod.asm loops forever (hardware demo); it is covered by top_pmod_tb and must
 # not enter the halt-based trace/bytes regression.
-PROGRAMAS_EXCLUIDOS = {"pmod", "uart_echo", "timer", "monitor"}
+PROGRAMAS_EXCLUIDOS = {"pmod", "uart_echo", "timer", "monitor", "hello"}
 
 
 def _programas() -> list[Path]:
@@ -61,7 +61,7 @@ def _sha(bs: list[int]) -> str:
 
 def _hex_frescos() -> dict[str, list[int]]:
     """Assembles every program from source, so nothing stale can leak in."""
-    return {p.stem: assembler.ensamblar(p.read_text())[0] for p in _programas()}
+    return {p.stem: assembler.ensamblar(p.read_text(), base_dir=p.parent)[0] for p in _programas()}
 
 
 def _hex_actuales() -> dict[str, str]:

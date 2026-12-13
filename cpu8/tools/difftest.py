@@ -172,11 +172,11 @@ def main(argv: list[str] | None = None) -> int:
     print("=== programs/*.asm ===")
     for p in sorted(PROG_DIR.glob("*.asm")):
         # pmod.asm is an endless hardware demo; top_pmod_tb covers it.
-        if p.stem in {"pmod", "uart_echo", "timer", "monitor"}:
+        if p.stem in {"pmod", "uart_echo", "timer", "monitor", "hello"}:
             continue
         src = p.read_text()
         try:
-            b, _, _ = assembler.ensamblar(src)
+            b, _, _ = assembler.ensamblar(src, base_dir=p.parent)
         except assembler.AssemblerError as e:
             print(f"  FAIL {p.name}: does not assemble: {e}")
             fallos += 1

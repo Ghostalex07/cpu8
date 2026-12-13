@@ -19,7 +19,9 @@ This module only needs the standard library: no pyserial.  Run it with
 ``make console`` or directly::
 
     python3 tools/console.py monitor --port /dev/ttyUSB1
-    python3 tools/console.py load programs/anditest.hex --origin 0xB0
+    python3 tools/console.py load programs/anditest.hex --origin 0xB0 --verify
+    python3 tools/console.py verify programs/anditest.hex --origin 0xB0
+    python3 tools/console.py peek 0xB0 --port /dev/ttyUSB1
     python3 tools/console.py dump --origin 0xB0 --length 16
     python3 tools/console.py run --origin 0xB0
 
@@ -114,6 +116,26 @@ def read_frame(origin: int, length: int) -> bytes:
     if origin + length > 0x100:
         raise ValueError(f"read ends at {origin + length:#04x}, past the 256-byte memory")
     return bytes([ord("R"), origin, length])
+
+
+def verify_image(origin: int, expected: bytes, actual: bytes) -> None:
+    """Compare a readback against the image that should be in memory."""
+    if len(expected) != len(actual):
+        raise ProtocolError(
+            f"readback length mismatch at {origin:#04x}: "
+            f"expected {len(expected)} bytes, got {len(actual)}"
+        )
+    for offset, (want, got) in enumerate(zip(expected, actual, strict=True)):
+        if want != got:
+            raise ProtocolError(
+                f"readback mismatch at {origin + offset:#04x}: expected {want:02x}, got {got:02x}"
+            )
+
+
+def read_memory(port: SerialPort, origin: int, length: int, timeout: float) -> bytes:
+    """Send an ``R`` frame and return the raw bytes."""
+    port.write(read_frame(origin, length))
+    return port.read_exact(length, timeout)
 
 
 class SerialPort:
@@ -215,10 +237,30 @@ def cmd_load(args: argparse.Namespace) -> int:
     frame = load_frame(args.origin, data)
     with SerialPort(args.port, args.baud) as port:
         port.write(frame)
-        reply = port.read_exact(1)
-    if reply != b"K":
-        raise ProtocolError(f"monitor rejected the image (reply {reply!r})")
-    print(f"loaded {len(data)} bytes at {args.origin:#04x}")
+        reply = port.read_exact(1, args.timeout)
+        if reply != b"K":
+            raise ProtocolError(f"monitor rejected the image (reply {reply!r})")
+        if args.verify:
+            verify_image(args.origin, data, read_memory(port, args.origin, len(data), args.timeout))
+    suffix = " and verified" if args.verify else ""
+    print(f"loaded {len(data)} bytes at {args.origin:#04x}{suffix}")
+    return 0
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    data = normalize_image(args.origin, parse_hex_file(Path(args.hexfile)))
+    check_image(args.origin, data)
+    with SerialPort(args.port, args.baud) as port:
+        verify_image(args.origin, data, read_memory(port, args.origin, len(data), args.timeout))
+    print(f"verified {len(data)} bytes at {args.origin:#04x}")
+    return 0
+
+
+def cmd_peek(args: argparse.Namespace) -> int:
+    with SerialPort(args.port, args.baud) as port:
+        (value,) = read_memory(port, args.address, 1, args.timeout)
+    text = chr(value) if 32 <= value < 127 else "."
+    print(f"{args.address:04x}: {value:02x}  {value:3d}  '{text}'")
     return 0
 
 
@@ -230,10 +272,8 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_dump(args: argparse.Namespace) -> int:
-    frame = read_frame(args.origin, args.length)
     with SerialPort(args.port, args.baud) as port:
-        port.write(frame)
-        data = port.read_exact(args.length)
+        data = read_memory(port, args.origin, args.length, args.timeout)
     for offset in range(0, len(data), 16):
         chunk = data[offset : offset + 16]
         hexpart = " ".join(f"{byte:02x}" for byte in chunk)
@@ -250,6 +290,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--baud", type=int, default=DEFAULT_BAUD, help=f"baud rate (default {DEFAULT_BAUD})"
     )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=2.0,
+        help="seconds to wait for each monitor reply (default 2.0)",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     monitor = sub.add_parser("monitor", help="interactive raw console")
@@ -258,7 +304,17 @@ def build_parser() -> argparse.ArgumentParser:
     load = sub.add_parser("load", help="upload a .hex image")
     load.add_argument("hexfile")
     load.add_argument("--origin", type=lambda s: int(s, 0), default=LOAD_MIN)
+    load.add_argument("--verify", action="store_true", help="read the image back and compare it")
     load.set_defaults(func=cmd_load)
+
+    verify = sub.add_parser("verify", help="compare memory with a .hex image")
+    verify.add_argument("hexfile")
+    verify.add_argument("--origin", type=lambda s: int(s, 0), default=LOAD_MIN)
+    verify.set_defaults(func=cmd_verify)
+
+    peek = sub.add_parser("peek", help="print one memory byte")
+    peek.add_argument("address", type=lambda s: int(s, 0))
+    peek.set_defaults(func=cmd_peek)
 
     run = sub.add_parser("run", help="jump to a loaded image")
     run.add_argument("--origin", type=lambda s: int(s, 0), default=LOAD_MIN)

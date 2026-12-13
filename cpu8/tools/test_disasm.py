@@ -129,7 +129,7 @@ PROGRAMAS = sorted((RAIZ / "programs").glob("*.asm"))
 
 @pytest.mark.parametrize("asm_path", PROGRAMAS, ids=lambda p: p.stem)
 def test_round_trip_programas(asm_path: Path) -> None:
-    original = assembler.ensamblar(asm_path.read_text())[0]
+    original = assembler.ensamblar(asm_path.read_text(), base_dir=asm_path.parent)[0]
     fuente = "\n".join(disasm.desensamblar_crudo(original)) + "\n"
     # The raw listing has no directives; a round-trip must not be blocked by
     # the stack guard when the original program deliberately used .nostack.

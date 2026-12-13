@@ -1218,6 +1218,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="show the address, bytes and source of each line",
     )
+    ap.add_argument(
+        "--symbols",
+        metavar="FILE",
+        help="write the label table as NAME=0xADDR lines",
+    )
     args = ap.parse_args(argv)
 
     fichero_salida = args.salida or _fichero_salida_por_defecto(args.fuente)
@@ -1269,6 +1274,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("\nLabels:")
             for nombre, dir_ in sorted(etiquetas.items(), key=lambda kv: kv[1]):
                 print(f"  {nombre:<12} = 0x{dir_:02X}")
+
+    if args.symbols:
+        try:
+            with open(args.symbols, "w", encoding="utf-8") as f:
+                for nombre, dir_ in sorted(etiquetas.items(), key=lambda kv: kv[1]):
+                    f.write(f"{nombre}=0x{dir_:02X}\n")
+        except OSError as e:
+            print(f"Error: cannot write '{args.symbols}': {e}", file=sys.stderr)
+            return 1
 
     print(f"Assembled: {len(salida)} bytes -> {fichero_salida}")
     return 0
