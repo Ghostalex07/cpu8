@@ -5,6 +5,8 @@ Changes are grouped under *Unreleased* until a tag is cut.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-13
+
 ### Added
 
 - **Console verification and inspection**: `tools/console.py` gains

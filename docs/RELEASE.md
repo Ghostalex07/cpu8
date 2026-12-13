@@ -11,9 +11,12 @@ macros/includes, the mini monitor, standalone SPI/watchdog/I2C peripherals and
 the formal proofs for the timer, UART transmitter and DMA; `v1.3.0` adds the
 serial loader and host console, the cycle benchmark, and shares the millisecond
 prescaler between the timer and the watchdog to free FPGA area; `v1.4.0` adds
-memory readback (`R`/`console dump`) and a formal proof of the watchdog. It
-keeps the same bitstreams as `v1.3.0` because the monitor is not part of the
-released `countdown`/`pmod` images.
+memory readback (`R`/`console dump`) and a formal proof of the watchdog;
+`v1.5.0` adds console verification (`load --verify`, `verify`, `peek`), the
+instruction profiler, the reusable assembly library (`mem.inc`, `uart_tx.inc`,
+`uart_rx.inc`), assembler symbol tables and the console/tooling guides. It
+keeps the same bitstreams as `v1.4.0` because these are host-side and
+documentation changes.
 
 ## Assets
 
@@ -104,15 +107,15 @@ fails even if it still fits and meets timing.
 5. Commit and push `main`.
 6. Create an **annotated** tag and push it:
    ```bash
-   git tag -a v1.4.0 -m "cpu8 v1.4.0: memory readback, console dump and watchdog proof"
+   git tag -a v1.5.0 -m "cpu8 v1.5.0: console verification, profiler and assembly library"
    git push origin main
-   git push origin v1.4.0
+   git push origin v1.5.0
    ```
 7. Create the GitHub release with the assets:
    ```bash
-   gh release create v1.4.0 \
-     --title "cpu8 v1.4.0" \
-     --notes-file /tmp/cpu8-v1.4.0-notes.md \
+   gh release create v1.5.0 \
+     --title "cpu8 v1.5.0" \
+     --notes-file /tmp/cpu8-v1.5.0-notes.md \
      cpu8/build/top.bin \
      cpu8/build/top.bin.sha256 \
      cpu8/build/top_pmod.bin \
