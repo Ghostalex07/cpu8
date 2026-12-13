@@ -4,20 +4,22 @@
 //  Decodes the current instruction (`instr`) and the flags, and generates all
 //  the control signals of the datapath.  The datapath (cpu.v) decides nothing.
 //
-//  8-state FSM.  The instruction length is decided in FETCH itself from the
+//  9-state FSM.  The instruction length is decided in FETCH itself from the
 //  byte that was just read from RAM (`fetched`), so a separate DECODE state is
 //  not needed: the instruction is already loaded into IR in that same cycle.
 //  No combinational loop is formed because during FETCH `ram_addr` is the PC
 //  (independent of the read) and `fetched` only feeds the (registered) state
 //  transition, never `ram_addr`:
-//      S_FETCH  -> (flag_i && irq) ? S_IRQ : (needs_operand ? S_OPR : S_EXEC)
-//      S_IRQ    -> S_FETCH             (pushes the PC and jumps to the vector)
-//      S_OPR    -> (prefixed and subop 7/8/F) ? S_OPR2 : S_EXEC
-//      S_OPR2   -> S_EXEC              (3rd byte of LDW/STW/ALUI)
-//      S_EXEC   -> (IN ? S_IN : ADCW/SUBW ? S_EXEC2 : (instr == HLT ? S_HLT : S_FETCH))
-//      S_IN     -> S_FETCH              (IN: capture in_data)
-//      S_EXEC2  -> S_FETCH              (high byte of ADCW/SUBW)
-//      S_HLT    -> S_HLT
+//      S_FETCH    -> (flag_i && irq) ? S_IRQ : (needs_operand ? S_OPR : S_EXEC)
+//      S_IRQ      -> S_FETCH           (pushes the PC and jumps to the vector)
+//      S_OPR      -> (prefixed and subop 7/8/F) ? S_OPR2 : S_EXEC
+//      S_OPR2     -> S_EXEC            (3rd byte of LDW/STW/ALUI)
+//      S_EXEC     -> (DMA ? S_DMA_WAIT : IN ? S_IN : ADCW/SUBW ? S_EXEC2 :
+//                     (instr == HLT ? S_HLT : S_FETCH))
+//      S_IN       -> S_FETCH            (IN: capture in_data)
+//      S_EXEC2    -> S_FETCH            (high byte of ADCW/SUBW)
+//      S_DMA_WAIT -> S_FETCH if dma_done, else S_DMA_WAIT
+//      S_HLT      -> S_HLT
 //
 //  Prefixed instructions (Phase 12, docs/ISA.md §10): byte1 = 0xFA selects an
 //  extended opcode carried in byte2 (`xop`, registered in cpu.v = NEG, NOT,

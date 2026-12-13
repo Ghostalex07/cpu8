@@ -5,6 +5,28 @@ Changes are grouped under *Unreleased* until a tag is cut.
 
 ## [Unreleased]
 
+### Added
+
+- `make flash [FPGA_PROG=<name>]`: builds the bitstream with the usual `fpga`
+  target and writes it to the iCEstick with `iceprog` (documented in
+  `docs/FPGA.md`; not used by CI).
+
+### Changed
+
+- `anditest` is back in the halt-based program regression and in the coverage
+  suite, so the `ANDI`/`ORI`/`XORI` decoding branches and the ALU-immediate
+  control path are measured. `regress --update` adds its golden trace.
+- The Verilator harness clocks three extra cycles after `HLT` (the CPU stays in
+  `S_HLT`), which covers the self-loop transition in the FSM coverage report.
+  Together these raise line coverage from 98.2 % to 99.6 % (700/703) and FSM arc
+  coverage from 75 % to 100 %.
+
+### Fixed
+
+- Control-unit documentation now consistently says **nine** states (the stale
+  "8-state FSM" comments in `rtl/control.v`, `tools/debugger.py` and
+  `docs/ARCHITECTURE.md` were left over from before `S_IN`/`S_DMA_WAIT`).
+
 ## [1.2.0] - 2026-12-12
 
 ### Added

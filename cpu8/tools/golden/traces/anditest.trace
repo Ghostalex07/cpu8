@@ -1,0 +1,22 @@
+=== trace of programs/anditest.hex ===
+    PC   IR   A    B    C    D    Z C N V  SP
+  00   10   f0   00   00   00   0 0 0 0  f0      
+  02   fa   00   00   00   00   1 0 0 0  f0      
+  05   e0   00   00   00   00   1 0 0 0  f0   OUT
+  06   10   f0   00   00   00   1 0 0 0  f0      
+  08   fa   ff   00   00   00   0 0 1 0  f0      
+  0b   e0   ff   00   00   00   0 0 1 0  f0   OUT
+  0c   10   ff   00   00   00   0 0 1 0  f0      
+  0e   fa   00   00   00   00   1 0 0 0  f0      
+  11   e0   00   00   00   00   1 0 0 0  f0   OUT
+  12   10   aa   00   00   00   1 0 0 0  f0      
+  14   fa   00   00   00   00   1 0 0 0  f0      
+  17   e0   00   00   00   00   1 0 0 0  f0   OUT
+  18   10   aa   00   00   00   1 0 0 0  f0      
+  1a   fa   ff   00   00   00   0 0 1 0  f0      
+  1d   e0   ff   00   00   00   0 0 1 0  f0   OUT
+  1e   10   aa   00   00   00   0 0 1 0  f0      
+  20   fa   ff   00   00   00   0 0 1 0  f0      
+  23   e0   ff   00   00   00   0 0 1 0  f0   OUT
+  24   f0   ff   00   00   00   0 0 1 0  f0      
+(HLT after 19 instructions)

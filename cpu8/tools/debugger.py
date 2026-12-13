@@ -5,7 +5,7 @@ It loads a program (``.asm`` or ``.hex``), runs it instruction by instruction on
 ``tools/iss.py`` and lets you control and inspect it like a small ``gdb``:
 breakpoints, watchpoints, register/memory dumps and on-the-fly disassembly.
 
-It also reports the **cycle** count: it models the 8-state FSM of
+It also reports the **cycle** count: it models the 9-state FSM of
 ``rtl/control.v`` (FETCH + EXEC = 2 cycles for 1-byte instructions,
 FETCH + OPR + EXEC = 3 for 2-byte ones, one extra S_IN wait state for ``IN``,
 and 2 cycles per interrupt serviced), so it can be used to measure the CPI of

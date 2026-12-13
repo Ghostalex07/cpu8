@@ -101,6 +101,13 @@ int main(int argc, char** argv) {
         if (i == 99999) timeout = true;
     }
 
+    // Keep clocking for a few cycles after HLT.  The CPU stays parked in
+    // S_HLT, which exercises the self-loop in coverage builds; it cannot emit
+    // new outputs, so the expected list is unaffected.
+    if (top->halted) {
+        for (int i = 0; i < 3; i++) tick();
+    }
+
     if (top->halted == 0) { printf("TIMEOUT: the CPU did not reach HLT\n"); errores++; }
     if (!esperadas.empty() && nout != (int)esperadas.size()) {
         printf("Number of outputs %d != expected %zu\n", nout, esperadas.size());

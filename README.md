@@ -73,6 +73,7 @@ make verilator   # C++ co-simulation of the whole processor
 make coverage    # Verilator line and toggle/branch coverage of the RTL
 make formal      # SymbiYosys proofs of the ALU, FSM, PC, register file, timer and UART TX
 make fpga-check  # FPGA synthesis + area/timing budget
+make flash       # build + program the iCEstick (needs iceprog)
 make fpga-repro  # fpga-check + verify the committed bitstream SHA-256
 make release-assets  # build the release bitstreams and their checksums
 make fpga FPGA_PROG=pmod  # Pmod input demo bitstream (see docs/FPGA.md)
@@ -198,8 +199,8 @@ The project relies on several layers of checking, all runnable locally:
   annotated report (line, toggle, branch and FSM-state coverage) under
   `build/verilator-cov/`. The target fails if line coverage drops below 95 %
   or the BRDA toggle/branch coverage below 95.5 %
-  (`tools/coverage_report.py`); the demo suite currently reaches 98.2 % (690/703
-  lines) and 96.2 % of the BRDA points, with the structurally unreachable
+  (`tools/coverage_report.py`); the demo suite currently reaches 99.6 % (700/703
+  lines), 96.2 % of the BRDA points and 100 % of the FSM arcs, with the structurally unreachable
   decoder defaults and reserved flag bits marked by justified `coverage_off`
   pragmas.
 - **FPGA synthesis** (`make fpga`): yosys, `nextpnr-ice40` and `icepack` build a

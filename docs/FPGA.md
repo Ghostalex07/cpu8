@@ -88,6 +88,8 @@ From `cpu8/`:
 make fpga                       # countdown demo (default) -> build/top.bin
 make fpga FPGA_PROG=pmod        # Pmod loop demo -> build/top.bin (copy it!)
 make fpga-check                 # synthesis + area/timing budget
+make flash                      # build + write build/top.bin with iceprog
+make flash FPGA_PROG=pmod       # same, for the Pmod demo
 make fpga-repro                 # fpga-check + committed countdown SHA-256
 make release-assets             # countdown + Pmod assets and checksums
 ```
@@ -141,9 +143,13 @@ The iCEstick has an onboard SPI flash. With `iceprog` installed (Debian/Ubuntu:
 the `fpga-icestorm` package, or build the IceStorm tools):
 
 ```bash
-iceprog build/top.bin          # write the bitstream to the SPI flash
+make flash                     # build and write the default bitstream
+make flash FPGA_PROG=pmod      # build and write the Pmod demo
 iceprog -t                     # optional: verify the flash contents
 ```
+
+If you prefer the two steps separately, build with `make fpga` and then run
+`iceprog build/top.bin` yourself.
 
 Power-cycle the board after programming; the iCEstick has no user reset button
 after programming. If `iceprog` reports a permission error, install the

@@ -138,7 +138,7 @@ See `programs/callret.asm`, `programs/stack.asm` with their `.ref`.
   `C,Z,N,V` flags saved when the interrupt was taken)
 - **Formal**: `make formal` runs SymbiYosys (`formal/*.sby`): the ALU is proven
   equivalent to a reference model for all operations and operands, the FSM is
-  proven to stay within its 8 documented states, the PC/register file are
+  proven to stay within its 9 documented states, the PC/register file are
   checked against their reset, load/write and hold rules with BMC, the timer is
   proven to keep its interrupt disabled at period 0 and sticky until a write,
   and the UART transmitter is proven to idle high, accept a start only when

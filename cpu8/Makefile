@@ -27,6 +27,9 @@ VERILATOR_COVERAGE ?= $(shell command -v verilator_coverage 2>/dev/null || echo 
 YOSYS    ?= $(shell command -v yosys 2>/dev/null || command -v yowasp-yosys 2>/dev/null || echo $(HOME)/.local/bin/yowasp-yosys)
 NEXTPNR  ?= $(shell command -v nextpnr-ice40 2>/dev/null || command -v yowasp-nextpnr-ice40 2>/dev/null || echo $(HOME)/.local/bin/yowasp-nextpnr-ice40)
 ICEPACK  ?= $(shell command -v icepack 2>/dev/null || command -v yowasp-icepack 2>/dev/null || echo $(HOME)/.local/bin/yowasp-icepack)
+# iceprog programs the iCEstick over USB; it comes with fpga-icestorm and is
+# not needed by any CI job.
+ICEPROG  ?= $(shell command -v iceprog 2>/dev/null || echo iceprog)
 # Verilog formatter (Phase 12e): optional, `pip install verible` provides the
 # real Verible binaries.  Not part of `make check`: the RTL predates the
 # formatter, so `make fmt` would reformat the whole tree in one go.
@@ -72,7 +75,7 @@ MOD_TB   = $(filter-out $(CPU_TB) $(IRQ_TB) $(TRACE_TB) $(DUMP_TB),$(TB_SRCS))
 # irq.asm is excluded: it needs the irq signal, which only irq_tb handles (irqtest).
 # pmod.asm is excluded: it never halts (it is a hardware demo), so it is tested
 # by top_pmod_tb instead of the halt-based program regression.
-PROGS    = $(filter-out $(PROG_DIR)/irq.asm $(PROG_DIR)/pmod.asm $(PROG_DIR)/uart_echo.asm $(PROG_DIR)/timer.asm $(PROG_DIR)/anditest.asm $(PROG_DIR)/monitor.asm,$(wildcard $(PROG_DIR)/*.asm))
+PROGS    = $(filter-out $(PROG_DIR)/irq.asm $(PROG_DIR)/pmod.asm $(PROG_DIR)/uart_echo.asm $(PROG_DIR)/timer.asm $(PROG_DIR)/monitor.asm,$(wildcard $(PROG_DIR)/*.asm))
 
 # Default program for sim/wave (without the .asm extension)
 PROG ?= $(PROG_DIR)/countdown
@@ -344,6 +347,15 @@ fpga: dirs
 	$(ICEPACK) $(BUILD)/top.asc $(BUILD)/top.bin; \
 	ls -l $(BUILD)/top.bin $(BUILD)/top.asc $(BUILD)/top.json
 
+## Flash the bitstream built by `make fpga` into the iCEstick.
+##   make flash                 (countdown demo)
+##   make flash FPGA_PROG=pmod
+## Needs `iceprog` (apt install fpga-icestorm) and the board plugged in.
+flash: fpga
+	@command -v $(ICEPROG) >/dev/null 2>&1 || \
+	  { echo "flash: $(ICEPROG) not found (install fpga-icestorm)"; exit 1; }
+	$(ICEPROG) $(BUILD)/top.bin
+
 ## Same as fpga, but also checks the area/timing budget (tools/fpga_report.py).
 fpga-check: dirs
 	@$(MAKE) --no-print-directory fpga > $(BUILD)/fpga.log 2>&1 \
@@ -419,6 +431,7 @@ help:
 	@echo "make fmt-check                     (report the Verilog files Verible would change)"
 	@echo "make fpga FPGA_PROG=<name>         (synthesizes a bitstream for iCEstick)"
 	@echo "make fpga-check FPGA_PROG=<name>   (fpga + area/timing budget check)"
+	@echo "make flash FPGA_PROG=<name>        (fpga + program the iCEstick with iceprog)"
 	@echo "make fpga-repro                    (fpga-check + committed bitstream SHA-256)"
 	@echo "make release-assets                (build top.bin/top_pmod.bin + checksums)"
 	@echo "make formal                        (SymbiYosys proofs of the ALU, FSM, PC and register file)"
