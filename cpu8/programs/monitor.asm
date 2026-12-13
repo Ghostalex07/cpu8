@@ -1,9 +1,16 @@
 ; ============================================================================
-;  monitor.asm - Mini serial monitor (UART console)
+;  monitor.asm - Serial monitor and program loader (UART console)
 ;
-;  Prints a banner, echoes every received byte and answers 'H' with a short
-;  help line.  It runs forever, so it is a hardware demo (not a halt-based
-;  regression program).
+;  Prints a banner and provides a tiny binary protocol over the UART:
+;    H                     -> help text
+;    L origin len <bytes>  -> write len bytes at origin, replies K or E
+;    G origin              -> jump to origin (a loaded program)
+;  Any other byte is echoed back.
+;
+;  Loaded images must live in 0x90..0xDF: the monitor and its strings occupy
+;  0x00..0x8F, and the hardware stack starts at SP = 0xF0 and grows down, so
+;  0xE0..0xEF are kept free for the monitor's calls and the loaded program.
+;  The host console (tools/console.py) speaks this protocol.
 ;
 ;  I/O map (docs/ISA.md §10.9):
 ;    port 1 OUT: send a byte on the UART
@@ -15,18 +22,70 @@
         CALL putstr
 
 loop:
-        ; Wait for a received byte.
-wait_rx:
-        IN 3, A
-        ANDI A, 0x01
-        JZ wait_rx
-        IN 1, A                 ; read it (also clears rx_ready)
-        CALL putchar            ; echo
+        CALL getchar
         CMPI A, 0x48            ; 'H'
-        JNZ loop
+        JZ cmd_help
+        CMPI A, 0x4C            ; 'L'
+        JZ cmd_load
+        CMPI A, 0x47            ; 'G'
+        JZ cmd_go
+        CALL putchar            ; unknown command: echo
+        JMP loop
+
+cmd_help:
         LDI B, help
         CALL putstr
         JMP loop
+
+; ---- L origin len <bytes>: write a block, reply K on success or E on error.
+cmd_load:
+        CALL getchar
+        MOV B, A                ; origin
+        CALL getchar
+        MOV C, A                ; len
+        MOV A, C
+        OR A, A
+        JZ cmd_error            ; len must be >= 1
+        MOV A, B
+        CMPI A, 0x90
+        JNC cmd_error           ; origin >= 0x90
+        MOV A, B
+        ADD A, C
+        JC cmd_error            ; 16-bit overflow
+        CMPI A, 0xE1
+        JC cmd_error            ; origin + len <= 0xE0
+load_loop:
+        CALL getchar
+        ST A, [B]
+        INC B
+        DEC C
+        JNZ load_loop
+        LDI A, 0x4B             ; 'K'
+        CALL putchar
+        JMP loop
+
+; ---- G origin: jump to a loaded program (PUSH A; RET is an indirect jump).
+cmd_go:
+        CALL getchar
+        CMPI A, 0x90
+        JNC cmd_error
+        CMPI A, 0xE0
+        JC cmd_error
+        PUSH A
+        RET
+
+cmd_error:
+        LDI A, 0x45             ; 'E'
+        CALL putchar
+        JMP loop
+
+; ---- getchar: wait for a received byte, return it in A. Clobbers flags only.
+getchar:
+        IN 3, A
+        ANDI A, 0x01            ; rx_ready
+        JZ getchar
+        IN 1, A                 ; read it (also clears rx_ready)
+        RET
 
 ; ---- putchar: send A on the UART, waiting for the transmitter. Clobbers D.
 putchar:
@@ -50,5 +109,5 @@ putstr:
 ps_end:
         RET
 
-banner: .db "cpu8 monitor\r\n", 0
-help:   .db "commands: H = help\r\n", 0
+banner: .db "cpu8\r\n", 0
+help:   .db "H help L load G go\r\n", 0

@@ -108,8 +108,8 @@ so `build/top.bin` is always the default demo and matches the committed
 `cpu8/fpga/top.bin.sha256`.
 
 The area/timing report expects the pinned YoWASP toolchain (yosys 0.69 /
-nextpnr 0.11). With the DMA engine the design uses **1276/1280 logic cells
-(100 %)** and closes timing at **23.65 MHz** with nextpnr constrained to 16 MHz,
+nextpnr 0.11). With the DMA engine the design uses **1256/1280 logic cells
+(98 %)** and closes timing at **25.74 MHz** with nextpnr constrained to 16 MHz,
 leaving margin over the board's 12 MHz clock. The report enforces that 16 MHz
 target and fails if the design no longer fits the device. The pinned
 YoWASP wheels keep synthesis reproducible and are the toolchain the bitstreams
@@ -156,6 +156,32 @@ after programming. If `iceprog` reports a permission error, install the
 IceStorm udev rules or run it with `sudo`; do not run arbitrary downloads as
 root.
 
+## Serial monitor and loader
+
+`make fpga FPGA_PROG=monitor` builds a bitstream with a tiny monitor on the
+UART (115200 8N1, `/dev/ttyUSB1` on most systems). It answers a binary protocol:
+
+| Command | Host sends | Monitor replies |
+|---|---|---|
+| `H` | `48` | help line |
+| `L` | `4C origin len` + `len` bytes | `K` (0x4B) or `E` (0x45) |
+| `G` | `47 origin` | none; jumps to the loaded image |
+
+The monitor and its strings occupy `0x00..0x8F`; the hardware stack starts at
+`0xF0` and grows down, so loadable images must fit in `0x90..0xDF` and
+`0xE0..0xEF` are kept as stack headroom. Assemble them with `.org 0x0090`; the
+console strips the leading zero padding that the assembler emits for the gap.
+The host side is `tools/console.py` (standard library only, no pyserial):
+
+```bash
+make console                                  # interactive monitor (Ctrl-] exits)
+make console ARGS="load programs/anditest.hex --origin 0x90"
+make console ARGS="run --origin 0x90"
+```
+
+`PORT=/dev/ttyUSB0` overrides the default device. A loaded program that ends in
+`HLT` stops the CPU, so power-cycle the board to return to the monitor.
+
 ## Demos
 
 | Bitstream | Program | What you see |
@@ -164,7 +190,7 @@ root.
 | `top_pmod.bin` | `pmod.asm` | endless `IN A; OUT A; JMP` loop: the low five bits of the Pmod byte follow the inputs in real time. Open inputs read `0xFF` (all LEDs on); grounding a pin clears its bit. |
 | (build it) | `uart_echo.asm` | prints `CPU8` over the serial port and echoes every received byte back to the host and to the LEDs. Build with `make fpga FPGA_PROG=uart_echo`. |
 | (build it) | `timer.asm` | counts up on the LEDs roughly 20 times per second, driven by the programmable timer interrupt. Build with `make fpga FPGA_PROG=timer`. |
-| (build it) | `monitor.asm` | mini serial monitor: prints `cpu8 monitor`, echoes every byte and answers `H` with `commands: H = help`. Build with `make fpga FPGA_PROG=monitor`. |
+| (build it) | `monitor.asm` | serial monitor and loader: prints `cpu8`, answers `H`, loads images with `L origin len <data>` and jumps with `G origin`; `tools/console.py` is the host side. Build with `make fpga FPGA_PROG=monitor`. |
 
 `fibonacci.asm` and `euclid.asm` are **simulation demos**, not bitstreams:
 they end in `HLT`, and the top turns all LEDs on at `HLT`, so their final value

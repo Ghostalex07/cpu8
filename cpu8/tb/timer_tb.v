@@ -2,10 +2,11 @@
 //  timer_tb.v - Programmable millisecond timer testbench
 //
 //  Uses TICKS_PER_MS = 4 so a millisecond lasts four clocks.  Checks that a
-//  written period fires after exactly that many "milliseconds", that `irq` is
-//  a level (it stays high until the next write), that a new write clears and
-//  reloads it, that period 0 disables the timer and that the counter reloads
-//  after every period.
+//  written period fires after that many "milliseconds", that `irq` is a level
+//  (it stays high until the next write), that a new write clears and reloads
+//  it, that period 0 disables the timer and that the counter reloads after
+//  every period.  The prescaler is free-running, so the first period after a
+//  write can be up to one millisecond longer; later periods are exact.
 // ============================================================================
 `timescale 1ns / 1ps
 `default_nettype none
@@ -52,7 +53,7 @@ module timer_tb;
     integer n;
     begin
       n = 0;
-      while (!irq && n < ms * TICKS_PER_MS * 2) begin
+      while (!irq && n < ms * TICKS_PER_MS * 4) begin
         @(posedge clk);
         n = n + 1;
       end

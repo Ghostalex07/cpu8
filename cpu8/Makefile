@@ -184,6 +184,18 @@ disasm:
 debug:
 	$(PYTHON) $(TOOLS_DIR)/debugger.py $(if $(wildcard $(PROG).asm),$(PROG).asm,$(PROG).hex)
 
+## --- Host console for the serial monitor and loader (tools/console.py) ---
+## `make console` opens the interactive monitor; pass ARGS for load/run, e.g.
+##   make console ARGS="load programs/anditest.hex"
+##   make console ARGS="run --origin 0x90"
+## The port defaults to /dev/ttyUSB1 and can be overridden with PORT=.
+console: dirs
+	$(PYTHON) $(TOOLS_DIR)/console.py $(if $(PORT),--port $(PORT),) $(if $(ARGS),$(ARGS),monitor)
+
+## --- Cycle-cost benchmark over the halt-based demo programs ---
+bench:
+	$(PYTHON) $(TOOLS_DIR)/bench.py $(ARGS)
+
 ## --- Tests for the Python tools (assembler + ISA table + disassembler + ISS + debugger) ---
 pytools:
 	$(PYTHON) -m pytest $(ASM_DIR) $(TOOLS_DIR) -q
@@ -413,7 +425,7 @@ formal: dirs
 clean:
 	rm -rf $(BUILD) $(FORMAL_DIR)/*/ $(FPGA_DIR)/program.hex
 
-.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug \
+.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug console bench \
 	pytools lint docs docs-check difftest difftest-long regress regress-update verilator \
 	coverage vlint vlint-top fmt fmt-check fpga fpga-check fpga-repro release-assets formal clean help check
 
@@ -440,6 +452,8 @@ help:
 	@echo "make trace PROG=programs/<name>    (trace: one line per instruction)"
 	@echo "make disasm PROG=programs/<name>   (disassembles the .hex to a listing)"
 	@echo "make debug PROG=programs/<name>    (interactive debugger: step/breakpoints/watch)"
+	@echo "make console [ARGS=...] [PORT=...] (serial monitor/loader; default: monitor)"
+	@echo "make bench                         (cycle cost and CPI of the halting demos)"
 	@echo "make pytools                       (pytest: assembler, ISA table, disassembler, ISS, debugger, reports)"
 	@echo "make lint                          (ruff: lint of the Python code)"
 	@echo "make docs                          (regenerates docs/OPCODES.md from the ISA table)"

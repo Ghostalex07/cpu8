@@ -13,7 +13,7 @@ this document lives at the repository root.
 - **Control**: synchronous FSM with 9 states (`FETCH`, `OPR`, `OPR2`, `EXEC`, `EXEC2`, `IN`, `IRQ`, `HLT`, `DMA_WAIT`)
 - **Stack**: LIFO growing towards lower addresses (see `docs/ISA.md`)
 - **Interrupts**: configurable IRQ vector (`IRQ_VECTOR`), handled once per IRQ cycle; `RETI` restores the saved arithmetic flags (flag `I` stays cleared)
-- **FPGA support**: iCEstick/iCE40HX1K (see `fpga/top.v`); the design **fits** using 1 BRAM for the full 256-byte memory and 1276/1280 logic cells, closing timing at 23.65 MHz with nextpnr constrained to 16 MHz (the board runs at 12 MHz) using the YoWASP toolchain (yosys 0.69 / nextpnr 0.11; the distro nextpnr 0.6 does not close timing). CI enforces the area/timing budget (`tools/fpga_report.py`).
+- **FPGA support**: iCEstick/iCE40HX1K (see `fpga/top.v`); the design **fits** using 1 BRAM for the full 256-byte memory and 1256/1280 logic cells, closing timing at 25.74 MHz with nextpnr constrained to 16 MHz (the board runs at 12 MHz) using the YoWASP toolchain (yosys 0.69 / nextpnr 0.11; the distro nextpnr 0.6 does not close timing). CI enforces the area/timing budget (`tools/fpga_report.py`).
 
 ## Datapath
 

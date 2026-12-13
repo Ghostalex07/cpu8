@@ -8,14 +8,16 @@ the branch coverage budget and the wrapper tests; `v1.1.0` adds the UART
 console, the I/O bus and the programmable timer on the FPGA; `v1.2.0` adds the
 DMA block-copy instruction, the bit-immediate instructions, assembler
 macros/includes, the mini monitor, standalone SPI/watchdog/I2C peripherals and
-the formal proofs for the timer, UART transmitter and DMA.
+the formal proofs for the timer, UART transmitter and DMA; `v1.3.0` adds the
+serial loader and host console, the cycle benchmark, and shares the millisecond
+prescaler between the timer and the watchdog to free FPGA area.
 
 ## Assets
 
 | Asset | Program | Size | SHA-256 |
 |---|---|---|---|
-| `top.bin` | `countdown` (default demo) | 32,220 B | `384c152314662bb68e4a5b3429b1890b59d91335b2ccf3883503e9e8df130a86` |
-| `top_pmod.bin` | `pmod` (endless Pmod loop) | 32,220 B | `0092b34fbf20d8ead96ce9bf3a0bfa40ceef689fe33ae5ad5dbde5cde0edb9b1` |
+| `top.bin` | `countdown` (default demo) | 32,220 B | `9997e8077322788ea31511485e075fec9af0d75aa9516175b1ab03942d35193b` |
+| `top_pmod.bin` | `pmod` (endless Pmod loop) | 32,220 B | `ddb9aa4e2cbceae007800c6b92a97fab439a8d8be7febae50175d18d48c71a65` |
 
 Each bitstream has a matching `.sha256` file. `SHA256SUMS` contains both lines
 and can be checked in one command.
@@ -99,15 +101,15 @@ fails even if it still fits and meets timing.
 5. Commit and push `main`.
 6. Create an **annotated** tag and push it:
    ```bash
-   git tag -a v1.2.0 -m "cpu8 v1.2.0: DMA, ALU immediates and peripherals"
+   git tag -a v1.3.0 -m "cpu8 v1.3.0: serial loader, host console and shared prescaler"
    git push origin main
-   git push origin v1.2.0
+   git push origin v1.3.0
    ```
 7. Create the GitHub release with the assets:
    ```bash
-   gh release create v1.2.0 \
-     --title "cpu8 v1.2.0" \
-     --notes-file /tmp/cpu8-v1.2.0-notes.md \
+   gh release create v1.3.0 \
+     --title "cpu8 v1.3.0" \
+     --notes-file /tmp/cpu8-v1.3.0-notes.md \
      cpu8/build/top.bin \
      cpu8/build/top.bin.sha256 \
      cpu8/build/top_pmod.bin \

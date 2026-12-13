@@ -11,13 +11,28 @@ module watchdog_tb;
   wire irq;
   wire timeout;
 
-  watchdog #(
-      .TICKS_PER_MS(4)
-  ) dut (
+  // One-cycle tick every 4 clocks (stands in for the timer prescaler).
+  reg [2:0] div = 0;
+  reg tick_ms = 0;
+  always @(posedge clk) begin
+    if (rst) begin
+      div <= 3'd0;
+      tick_ms <= 1'b0;
+    end else if (div == 3'd3) begin
+      div <= 3'd0;
+      tick_ms <= 1'b1;
+    end else begin
+      div <= div + 3'd1;
+      tick_ms <= 1'b0;
+    end
+  end
+
+  watchdog dut (
       .clk(clk),
       .rst(rst),
       .wr(wr),
       .period(period),
+      .tick_ms(tick_ms),
       .irq(irq),
       .timeout(timeout)
   );

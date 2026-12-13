@@ -5,14 +5,35 @@ Changes are grouped under *Unreleased* until a tag is cut.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-13
+
 ### Added
 
 - `make flash [FPGA_PROG=<name>]`: builds the bitstream with the usual `fpga`
   target and writes it to the iCEstick with `iceprog` (documented in
   `docs/FPGA.md`; not used by CI).
+- **Serial monitor with a program loader**: `programs/monitor.asm` answers
+  `H`, loads images with `L origin len <data>` and jumps with `G origin`.
+  Images live in `0x90..0xDF`, leaving `0xE0..0xEF` as stack headroom below
+  `SP = 0xF0`.
+  `tools/console.py` is the host side (standard library only, no pyserial) and
+  `make console` exposes `monitor`, `load` and `run`; `tb/top_monitor_tb.v`
+  checks the banner, help text, the `K` acknowledgement and the loaded bytes.
+- **Cycle benchmark**: `make bench` runs the control-FSM cycle model from
+  `tools/debugger.py` over the halting demos and reports instructions, cycles
+  and CPI (the current suite is 4 781 instructions, 12 650 cycles, CPI 2.65).
 
 ### Changed
 
+- **One millisecond prescaler for the timer and the watchdog**: `rtl/timer.v`
+  exports `tick_ms`, a free-running pulse every `TICKS_PER_MS` clocks, and
+  `rtl/watchdog.v` consumes it instead of instantiating a 16-bit counter and
+  comparator. Rearming the timer resets its millisecond counter but not the
+  prescaler, so the watchdog keeps ticking (the first timer interval after a
+  write can be up to one millisecond longer; later periods are exact). This
+  frees 20 LCs: the design now uses **1256/1280 logic cells** and closes at
+  **25.74 MHz** (was 1276/1280 at 23.65 MHz). Bitstream goldens and the CI
+  toolchain comment are refreshed.
 - `anditest` is back in the halt-based program regression and in the coverage
   suite, so the `ANDI`/`ORI`/`XORI` decoding branches and the ALU-immediate
   control path are measured. `regress --update` adds its golden trace.

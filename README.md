@@ -74,6 +74,8 @@ make coverage    # Verilator line and toggle/branch coverage of the RTL
 make formal      # SymbiYosys proofs of the ALU, FSM, PC, register file, timer and UART TX
 make fpga-check  # FPGA synthesis + area/timing budget
 make flash       # build + program the iCEstick (needs iceprog)
+make console     # host console for the serial monitor/loader
+make bench       # cycle cost and CPI of the halting demos
 make fpga-repro  # fpga-check + verify the committed bitstream SHA-256
 make release-assets  # build the release bitstreams and their checksums
 make fpga FPGA_PROG=pmod  # Pmod input demo bitstream (see docs/FPGA.md)
@@ -206,8 +208,8 @@ The project relies on several layers of checking, all runnable locally:
 - **FPGA synthesis** (`make fpga`): yosys, `nextpnr-ice40` and `icepack` build a
   bitstream for the iCEstick (iCE40HX1K). `make fpga-check` — and a dedicated CI
   job — fails if the design outgrows the area budget or misses the 16 MHz timing
-  budget (`tools/fpga_report.py`); the current build uses 1276/1280 logic cells
-  and closes at 23.65 MHz with nextpnr constrained to 16 MHz. The job installs
+  budget (`tools/fpga_report.py`); the current build uses 1256/1280 logic cells
+  and closes at 25.74 MHz with nextpnr constrained to 16 MHz. The job installs
   the pinned YoWASP wheels instead of the distro packages: they are the
   toolchain the bitstreams are calibrated against, while the older distro
   nextpnr does not close the 16 MHz constraint and would make the area/timing

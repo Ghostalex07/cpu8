@@ -123,8 +123,11 @@ module top #(
   );
 
   // ------------------------------------------------------------------
-  //  Programmable timer (port 2)
+  //  Programmable timer (port 2).  Its free-running millisecond prescaler
+  //  also drives the watchdog, so there is a single 1 ms tick generator.
   // ------------------------------------------------------------------
+  wire ms_tick;
+
   timer #(
       .TICKS_PER_MS(TIMER_TICKS_PER_MS)
   ) timer_i (
@@ -132,19 +135,19 @@ module top #(
       .rst(rst),
       .wr(out_valid && (out_port == 2'd2)),
       .period(out_data),
-      .irq(timer_irq)
+      .irq(timer_irq),
+      .tick_ms(ms_tick)
   );
 
   // ------------------------------------------------------------------
   //  Watchdog (port 3)
   // ------------------------------------------------------------------
-  watchdog #(
-      .TICKS_PER_MS(TIMER_TICKS_PER_MS)
-  ) wdog_i (
+  watchdog wdog_i (
       .clk(clk),
       .rst(rst),
       .wr(out_valid && (out_port == 2'd3)),
       .period(out_data),
+      .tick_ms(ms_tick),
       .irq(wdog_irq),
       .timeout(wdog_timeout)
   );

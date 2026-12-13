@@ -77,7 +77,7 @@ module top_monitor_tb;
 
   // Expected byte strings (NUL terminators are not transmitted).  Written as
   // numeric bytes because some simulators do not support "\r" in literals.
-  localparam integer BANNER_N = 14;
+  localparam integer BANNER_N = 6;
   localparam integer HELP_N = 20;
   reg [7:0] exp_banner[0:BANNER_N-1];
   reg [7:0] exp_help[0:HELP_N-1];
@@ -87,41 +87,33 @@ module top_monitor_tb;
   integer guard;
 
   initial begin
-    exp_banner[0] = 8'h63;
-    exp_banner[1] = 8'h70;
-    exp_banner[2] = 8'h75;
-    exp_banner[3] = 8'h38;
-    exp_banner[4] = 8'h20;
-    exp_banner[5] = 8'h6D;
-    exp_banner[6] = 8'h6F;
-    exp_banner[7] = 8'h6E;
-    exp_banner[8] = 8'h69;
-    exp_banner[9] = 8'h74;
-    exp_banner[10] = 8'h6F;
-    exp_banner[11] = 8'h72;
-    exp_banner[12] = 8'h0D;
-    exp_banner[13] = 8'h0A;
+    exp_banner[0] = 8'h63;  // c
+    exp_banner[1] = 8'h70;  // p
+    exp_banner[2] = 8'h75;  // u
+    exp_banner[3] = 8'h38;  // 8
+    exp_banner[4] = 8'h0D;
+    exp_banner[5] = 8'h0A;
 
-    exp_help[0] = 8'h63;
-    exp_help[1] = 8'h6F;
-    exp_help[2] = 8'h6D;
-    exp_help[3] = 8'h6D;
-    exp_help[4] = 8'h61;
-    exp_help[5] = 8'h6E;
-    exp_help[6] = 8'h64;
-    exp_help[7] = 8'h73;
-    exp_help[8] = 8'h3A;
-    exp_help[9] = 8'h20;
-    exp_help[10] = 8'h48;
-    exp_help[11] = 8'h20;
-    exp_help[12] = 8'h3D;
-    exp_help[13] = 8'h20;
-    exp_help[14] = 8'h68;
-    exp_help[15] = 8'h65;
-    exp_help[16] = 8'h6C;
-    exp_help[17] = 8'h70;
-    exp_help[18] = 8'h0D;
-    exp_help[19] = 8'h0A;
+    exp_help[0]   = 8'h48;  // H
+    exp_help[1]   = 8'h20;
+    exp_help[2]   = 8'h68;  // h
+    exp_help[3]   = 8'h65;  // e
+    exp_help[4]   = 8'h6C;  // l
+    exp_help[5]   = 8'h70;  // p
+    exp_help[6]   = 8'h20;
+    exp_help[7]   = 8'h4C;  // L
+    exp_help[8]   = 8'h20;
+    exp_help[9]   = 8'h6C;  // l
+    exp_help[10]  = 8'h6F;  // o
+    exp_help[11]  = 8'h61;  // a
+    exp_help[12]  = 8'h64;  // d
+    exp_help[13]  = 8'h20;
+    exp_help[14]  = 8'h47;  // G
+    exp_help[15]  = 8'h20;
+    exp_help[16]  = 8'h67;  // g
+    exp_help[17]  = 8'h6F;  // o
+    exp_help[18]  = 8'h0D;
+    exp_help[19]  = 8'h0A;
 
     $readmemh("programs/monitor.hex", dut.cpu_i.u_ram.mem);
 
@@ -132,7 +124,7 @@ module top_monitor_tb;
     send_byte(8'h48);  // 'H'
 
     guard = 0;
-    while (n < (BANNER_N + 1 + HELP_N) && guard < 20000) begin
+    while (n < (BANNER_N + HELP_N) && guard < 20000) begin
       @(posedge clk);
       guard = guard + 1;
     end
@@ -144,14 +136,37 @@ module top_monitor_tb;
       errors = errors + 1;
     end
 
-    if (rxbuf[BANNER_N] != 8'h48) begin
-      $display("  FAIL: echo=%02X expected 48", rxbuf[BANNER_N]);
+    for (i = 0; i < HELP_N; i = i + 1)
+    if (rxbuf[BANNER_N+i] != exp_help[i]) begin
+      $display("  FAIL: help[%0d]=%02X expected %02X", i, rxbuf[BANNER_N+i], exp_help[i]);
       errors = errors + 1;
     end
 
-    for (i = 0; i < HELP_N; i = i + 1)
-    if (rxbuf[BANNER_N+1+i] != exp_help[i]) begin
-      $display("  FAIL: help[%0d]=%02X expected %02X", i, rxbuf[BANNER_N+1+i], exp_help[i]);
+    // Loader: L 0x90 3 11 22 33 -> K, RAM written.
+    send_byte(8'h4C);  // 'L'
+    send_byte(8'h90);
+    send_byte(8'h03);
+    send_byte(8'h11);
+    send_byte(8'h22);
+    send_byte(8'h33);
+
+    guard = 0;
+    while (n < (BANNER_N + HELP_N + 1) && guard < 20000) begin
+      @(posedge clk);
+      guard = guard + 1;
+    end
+    repeat (100) @(posedge clk);
+
+    if (rxbuf[BANNER_N+HELP_N] != 8'h4B) begin  // 'K'
+      $display("  FAIL: load reply=%02X expected 4B", rxbuf[BANNER_N+HELP_N]);
+      errors = errors + 1;
+    end
+    if (dut.cpu_i.u_ram.mem[8'h90] !== 8'h11) begin
+      $display("  FAIL: mem[90]=%02X expected 11", dut.cpu_i.u_ram.mem[8'h90]);
+      errors = errors + 1;
+    end
+    if (dut.cpu_i.u_ram.mem[8'h92] !== 8'h33) begin
+      $display("  FAIL: mem[92]=%02X expected 33", dut.cpu_i.u_ram.mem[8'h92]);
       errors = errors + 1;
     end
 
