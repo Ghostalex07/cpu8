@@ -545,7 +545,8 @@ the address register with `INC`). Byte 2 packs the `rd` and `rs` indices.
 | `1001`    | `0xF9`| IN n,rd     | 2     | rd ← port n (§10.9).            |
 | `1010`    | `0xFA`| prefix      | 2     | extended instruction (§10.10).  |
 | `1011`    | `0xFB`| DMA         | 1     | block copy (`mem[A..]` → `mem[B..]`, `C` bytes) (§10.12). |
-| `1100-1111` | `0xFC-0xFF` | reserved | 1 | no-op.                        |
+| `1101`    | `0xFD`| DJNZ a      | 2     | `B ← B − 1`; if `B ≠ 0`, `PC ← a` (§10.13). |
+| `1100`, `1110-1111` | `0xFC`, `0xFE-0xFF` | reserved | 1 | no-op.                        |
 
 ### 10.6 Interrupts
 
@@ -810,4 +811,25 @@ Example: copy 4 bytes from `0x40` to `0x50`:
         LDI C, 4      ; count
         DMA
         HLT
+```
+
+### 10.13 DJNZ — decrement and branch (0xFD)
+
+`DJNZ a` (opcode `0xFD`, two bytes: opcode + absolute target `a`) decrements
+`B` and jumps to `a` while the new value is not zero:
+
+```
+B ← B - 1
+if B != 0: PC ← a
+else:      PC ← next instruction
+```
+
+It updates `Z`, `N` and `V` like `DEC B`; `C` is preserved. It takes four
+cycles (fetch, operand, decrement, branch) and two bytes, versus four bytes and
+five cycles for `DEC B` + `JNZ`. A pre-test is needed when B may start at zero:
+
+```asm
+        LDI B, 5
+loop:   OUT B          ; 5 4 3 2 1
+        DJNZ loop
 ```

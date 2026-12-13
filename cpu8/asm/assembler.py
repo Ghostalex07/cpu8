@@ -175,6 +175,7 @@ DOS_BYTES: Final[set[str]] = {
     "ST",
     "JMP",
     "CALL",
+    "DJNZ",
     "MUL",
     "DIV",
     "NEG",
@@ -211,6 +212,7 @@ MNEMONICOS: Final[set[str]] = (
         "SHR",
         "JMP",
         "CALL",
+        "DJNZ",
         "OUT",
         "HLT",
         "INC",
@@ -729,6 +731,13 @@ def codificar(
     if mnem == "DI":
         exigir_operandos(num_linea, mnem, operandos, 0)
         return [0xF3]  # disables interrupts (flag I <= 0)
+
+    if mnem == "DJNZ":
+        # B <- B - 1; if B != 0, PC <- address.  Two bytes and four cycles,
+        # half the code and one cycle less than DEC B + JNZ.  C is preserved.
+        exigir_operandos(num_linea, mnem, operandos, 1)
+        addr = resolver_valor(resolver, operandos[0], num_linea)
+        return [0xFD, addr]
 
     if mnem == "JMP":
         exigir_operandos(num_linea, mnem, operandos, 1)

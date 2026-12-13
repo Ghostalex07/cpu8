@@ -676,6 +676,21 @@ INSTRUCCIONES: Final[tuple[Instruccion, ...]] = (
         desensamblado="DMA",
     ),
     Instruccion(
+        mnemonico="DJNZ",
+        forma="a",
+        pagina=0xF,
+        bajo=0b1101,
+        byte2=0x10,
+        regla="(0xF<<4) + 0x0C ; byte2 = a",
+        banderas="Z N V",
+        descripcion=(
+            "Decrement B and jump to a if the result is not zero. Two bytes "
+            "and four cycles: compact counted loops. C is preserved."
+        ),
+        muestra="DJNZ 0x10",
+        desensamblado="DJNZ L_0010",
+    ),
+    Instruccion(
         mnemonico="LD",
         forma="rd, [rs]",
         pagina=0xF,

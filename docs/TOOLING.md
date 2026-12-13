@@ -12,8 +12,8 @@ make bench ARGS="primes sort"
 
 Runs the same control-FSM cycle model as `tools/debugger.py` over every demo
 that halts and prints instructions, cycles and CPI. It is deterministic, so it
-is a useful baseline before an ISA or FSM change. The current suite is 4 854
-instructions, 12 834 cycles and CPI 2.64.
+is a useful baseline before an ISA or FSM change. The current suite is 4 866
+instructions, 12 869 cycles and CPI 2.64.
 
 Programs that loop forever (`monitor`, `pmod`, `timer`, `uart_echo`, `hello`)
 are skipped: a benchmark needs a finite instruction stream.

@@ -15,15 +15,16 @@ memory readback (`R`/`console dump`) and a formal proof of the watchdog;
 `v1.5.0` adds console verification (`load --verify`, `verify`, `peek`), the
 instruction profiler, the reusable assembly library (`mem.inc`, `uart_tx.inc`,
 `uart_rx.inc`), assembler symbol tables and the console/tooling guides. It
-keeps the same bitstreams as `v1.4.0` because these are host-side and
-documentation changes.
+kept the same bitstreams as `v1.4.0` because those were host-side changes;
+`v1.6.0` adds the `DJNZ` counted-loop instruction, so the FPGA design and its
+bitstreams change.
 
 ## Assets
 
 | Asset | Program | Size | SHA-256 |
 |---|---|---|---|
-| `top.bin` | `countdown` (default demo) | 32,220 B | `9997e8077322788ea31511485e075fec9af0d75aa9516175b1ab03942d35193b` |
-| `top_pmod.bin` | `pmod` (endless Pmod loop) | 32,220 B | `ddb9aa4e2cbceae007800c6b92a97fab439a8d8be7febae50175d18d48c71a65` |
+| `top.bin` | `countdown` (default demo) | 32,220 B | `0afda38659ff84317ce5c91fff5479ec5639146f07175336a950405b36076d3c` |
+| `top_pmod.bin` | `pmod` (endless Pmod loop) | 32,220 B | `409c04f23fc7eb3189b68198f462bda5488b8825a8d5a9f1b2ce44870a81e7cc` |
 
 Each bitstream has a matching `.sha256` file. `SHA256SUMS` contains both lines
 and can be checked in one command.
@@ -107,15 +108,15 @@ fails even if it still fits and meets timing.
 5. Commit and push `main`.
 6. Create an **annotated** tag and push it:
    ```bash
-   git tag -a v1.5.0 -m "cpu8 v1.5.0: console verification, profiler and assembly library"
+   git tag -a v1.6.0 -m "cpu8 v1.6.0: DJNZ counted loops"
    git push origin main
-   git push origin v1.5.0
+   git push origin v1.6.0
    ```
 7. Create the GitHub release with the assets:
    ```bash
-   gh release create v1.5.0 \
-     --title "cpu8 v1.5.0" \
-     --notes-file /tmp/cpu8-v1.5.0-notes.md \
+   gh release create v1.6.0 \
+     --title "cpu8 v1.6.0" \
+     --notes-file /tmp/cpu8-v1.6.0-notes.md \
      cpu8/build/top.bin \
      cpu8/build/top.bin.sha256 \
      cpu8/build/top_pmod.bin \

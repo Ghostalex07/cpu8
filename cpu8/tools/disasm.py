@@ -152,7 +152,7 @@ def _longitud(mem: list[int], i: int) -> int:
     if b == 0xFA:
         xb = mem[i + 1] if i + 1 < len(mem) else 0
         return 3 if (xb >> 4) in (_XOP_LDW, _XOP_STW, _XOP_ALUI) else 2
-    return 2 if 0xF4 <= b <= 0xF9 else 1
+    return 2 if (0xF4 <= b <= 0xF9 or b == 0xFD) else 1
 
 
 def decodificar(mem: list[int], i: int) -> tuple[str, int]:
@@ -217,6 +217,8 @@ def decodificar(mem: list[int], i: int) -> tuple[str, int]:
             return "DI", 1
         if b == 0xFB:
             return "DMA", 1
+        if b == 0xFD:
+            return f"DJNZ L_{sig:04X}", 2
         if 0xF4 <= b <= 0xF9 and sig > 0x0F:
             # Only the low nibble of the 2nd byte is used (rd/rs/port): the
             # high bits are ignored by the RTL, so keep the bytes with .db.
@@ -248,7 +250,9 @@ def _inicios(mem: list[int]) -> set[int]:
 
 
 def _es_salto(b: int) -> bool:
-    """True if ``b`` is a JMP/CALL/Jcc decoded with a label operand."""
+    """True if ``b`` is a JMP/CALL/Jcc/DJNZ decoded with a label operand."""
+    if b == 0xFD:
+        return True
     op = b >> 4
     if op == 0xC:
         return (b & 0x0C) == 0 and (b & 0x03) < 2

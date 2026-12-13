@@ -57,7 +57,15 @@ def needs_operand(instr: int) -> bool:
     (LDW/STW).  ``step`` and ``instruction_length`` handle it explicitly.
     """
     fop = instr >> 4
-    return fop in (0x1, 0x3, 0x4, 0xC, 0xD) or instr in (0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9)
+    return fop in (0x1, 0x3, 0x4, 0xC, 0xD) or instr in (
+        0xF4,
+        0xF5,
+        0xF6,
+        0xF7,
+        0xF8,
+        0xF9,
+        0xFD,
+    )
 
 
 def instruction_length(mem: list[int], pc: int) -> int:
@@ -399,6 +407,9 @@ class ISS:
                 indices = range(n - 1, -1, -1) if step < 0 else range(n)
                 for i in indices:
                     self.mem[(dst + i) & MASK] = self.mem[(src + i) & MASK]
+            elif instr == 0xFD:  # DJNZ a: B--; if B != 0, PC <- a
+                if do_alu(SUB, 0, reg[1], 1, dst=1, c_we=False) != 0:
+                    self.PC = opnd
             # 0xFA itself is decoded above, in the `if ext:` branch.
 
         row = (

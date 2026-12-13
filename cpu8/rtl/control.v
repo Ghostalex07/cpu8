@@ -37,8 +37,9 @@
 //
 //  Opcode group 0xF: HLT=0xF0, RET=0xF1, EI=0xF2, DI=0xF3, indirect LD/ST
 //  (0xF4/0xF5, 2 bytes), MUL/DIV (0xF6/0xF7), ported OUT/IN (0xF8/0xF9) and
-//  the prefix 0xFA (extended instruction, 2 or 3 bytes).  That is why HLT is
-//  detected as the exact instruction 0xF0 and not as opcode 0xF.
+//  the prefix 0xFA (extended instruction, 2 or 3 bytes).  DJNZ=0xFD is a
+//  two-byte loop (decrement B, jump if the result is not zero).  That is why
+//  HLT is detected as the exact instruction 0xF0 and not as opcode 0xF.
 //
 //  Opcode 0xC (2 bytes): rs=00 -> JMP, rs=01 -> CALL (stores the return address
 //  on the stack before jumping).
@@ -162,6 +163,7 @@ module control (
                          (fetched == 8'hF4) || (fetched == 8'hF5) ||
                          (fetched == 8'hF6) || (fetched == 8'hF7) ||
                          (fetched == 8'hF8) || (fetched == 8'hF9) || // ported MUL/DIV/OUT/IN
+  (fetched == 8'hFD) ||  // DJNZ address
   (fetched == EXT);  // prefix (3rd byte in S_OPR2)
 
   // Branch condition for Jcc.  The `rd` field of the Jcc selects the family:
@@ -192,6 +194,7 @@ module control (
   // HLT is exactly 0xF0: group 0xF includes RET/EI/DI/indirect.
   wire is_hlt = (instr == 8'hF0);
   wire is_dma = (instr == 8'hFB);
+  wire is_djnz = (instr == 8'hFD);
 
 
   // IN has a wait state so that `in_port` is stable before `in_data` is
@@ -625,6 +628,16 @@ module control (
                 // The register write happens in S_IN (see below).
               end else if (instr == 8'hFB) begin  // DMA: block copy mem[A]->mem[B], C bytes
                 dma_start = 1'b1;
+              end else if (instr == 8'hFD) begin  // DJNZ a: B--; if B != 0, PC <= a
+                alu_op   = OP_SUB;
+                sel_a_rs = 1'b1;
+                sel_one  = 1'b1;
+                rf_we    = 1'b1;
+                rf_waddr = 2'b01;  // B
+                flags_we = 1'b1;  // Z, N, V (C is preserved, like DEC)
+                // The branch is decided in S_EXEC2 from the flag written
+                // here, so the combinational ALU result does not feed back
+                // into the control unit in the same cycle.
               end
               // 0xF0 HLT: the FSM stops via is_hlt
             end
@@ -636,10 +649,12 @@ module control (
             /* verilator coverage_on */
           endcase
         // ADCW/SUBW need a 2nd EXEC cycle for the high byte of the pair;
-        // IN needs a wait state for the input port to settle.  Everything
-        // else finishes here.
+        // IN needs a wait state for the input port to settle; DJNZ uses the
+        // 2nd EXEC cycle to branch on the flag written by the decrement.
+        // Everything else finishes here.
         nstate = is_dma ? S_DMA_WAIT :
                  is_in ? S_IN :
+                 is_djnz ? S_EXEC2 :
                  (is_ext && (xsub == 4'hC || xsub == 4'hD)) ? S_EXEC2 :
                  is_hlt ? S_HLT : S_FETCH;
       end
@@ -673,14 +688,22 @@ module control (
       // ALU with that carry and the 16-bit flags are written.  The ALU
       // carry-in is inverted for SUBW because c16 means "no borrow".
       S_EXEC2: begin
-        ext        = 1'b1;
-        pair16_hi  = 1'b1;  // addresses point to the high regs
-        alu_op     = ALU_ADC_SBC;
-        alu_sh     = (xsub == 4'hD);
-        rf_we      = 1'b1;
-        flags_we   = 1'b1;  // Z is gated with z16 in cpu.v
-        flags_c_we = 1'b1;
-        nstate     = S_FETCH;
+        if (is_djnz) begin
+          // DJNZ: the decrement and its flags were committed in S_EXEC.
+          // Branch on the registered Z flag, so the ALU result does not
+          // reach the control unit combinationally.
+          pc_load = ~flag_z;
+          nstate  = S_FETCH;
+        end else begin
+          ext        = 1'b1;
+          pair16_hi  = 1'b1;  // addresses point to the high regs
+          alu_op     = ALU_ADC_SBC;
+          alu_sh     = (xsub == 4'hD);
+          rf_we      = 1'b1;
+          flags_we   = 1'b1;  // Z is gated with z16 in cpu.v
+          flags_c_we = 1'b1;
+          nstate     = S_FETCH;
+        end
       end
 
       // ---- Stop after HLT ----

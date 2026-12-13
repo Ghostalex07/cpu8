@@ -23,16 +23,17 @@ can run entirely **without hardware**, using `iverilog` and/or `verilator`.
   `IR`, `operand` and the flags **Z** (zero), **C** (carry/no-*borrow*), **N**
   (negative), **V** (signed overflow) and **I** (interrupts).
 - **Control unit** implemented as a **9-state FSM**
-  (`FETCH` → `OPR` → (`OPR2`) → `EXEC` (→ `EXEC2` for the 16-bit pair ops), plus
-  `IRQ`, `HLT`, `IN` (input-port wait state) and `DMA_WAIT`). The length (1, 2 or
-  3 bytes) is decided in `FETCH`; there is no decode state.
+  (`FETCH` → `OPR` → (`OPR2`) → `EXEC` (→ `EXEC2` for the 16-bit pair ops and
+  `DJNZ`), plus `IRQ`, `HLT`, `IN` (input-port wait state) and `DMA_WAIT`). The
+  length (1, 2 or 3 bytes) is decided in `FETCH`; there is no decode state.
 - **ALU** built from a single **9-bit adder** that performs both `ADD` and
   `SUB`/`CMP` (via `a + ~b + 1`), with full flag computation and a carry input for
   `ADC`/`SBC`/`ROL`/`ROR` (and for the high byte of `ADCW`/`SUBW`).
 - **Rich instruction set**: load/store (absolute, indexed `[rs+off]` and
   register-indirect), arithmetic and logic, shifts, `INC`/`DEC`, stack
   (`PUSH`/`POP`), subroutines (`CALL`/`RET`), unconditional and conditional
-  branches (unsigned and signed/status), **hardware `MUL`/`DIV`**, **port I/O**
+  branches (unsigned and signed/status), **`DJNZ` counted loops**,
+  **hardware `MUL`/`DIV`**, **port I/O**
   (`IN`/`OUT`), **interrupts** (`EI`/`DI`), **`DMA` block copy** (memmove
   semantics, overlapping ranges and wrap-around) and the **`0xFA`-prefixed
   extended instructions** (`NEG`, `NOT`, `ADC`, `SBC`, `SWAP`, `ROL`, `ROR`,
@@ -212,8 +213,8 @@ The project relies on several layers of checking, all runnable locally:
 - **FPGA synthesis** (`make fpga`): yosys, `nextpnr-ice40` and `icepack` build a
   bitstream for the iCEstick (iCE40HX1K). `make fpga-check` — and a dedicated CI
   job — fails if the design outgrows the area budget or misses the 16 MHz timing
-  budget (`tools/fpga_report.py`); the current build uses 1256/1280 logic cells
-  and closes at 25.74 MHz with nextpnr constrained to 16 MHz. The job installs
+  budget (`tools/fpga_report.py`); the current build uses 1273/1280 logic cells
+  and closes at 26.01 MHz with nextpnr constrained to 16 MHz. The job installs
   the pinned YoWASP wheels instead of the distro packages: they are the
   toolchain the bitstreams are calibrated against, while the older distro
   nextpnr does not close the 16 MHz constraint and would make the area/timing

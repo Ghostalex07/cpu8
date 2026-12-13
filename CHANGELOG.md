@@ -3,7 +3,16 @@
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Changes are grouped under *Unreleased* until a tag is cut.
 
-## [Unreleased]
+## [1.6.0] - 2026-12-13
+
+### Added
+
+- **`DJNZ a` (0xFD)**: decrement `B`, update `Z`/`N`/`V` and branch to the
+  absolute target while the result is not zero, preserving `C`. Two bytes and
+  four cycles (`FETCH + OPR + EXEC + EXEC2`) versus four bytes and five cycles
+  for `DEC B` + `JNZ`. Implemented in the control FSM, assembler, disassembler,
+  reference model and control-unit formal proof, with the `djnztest` regression
+  demo. `docs/ISA.md` §10.13 documents the semantics and the zero-start caveat.
 
 ## [1.5.0] - 2026-12-13
 

@@ -97,6 +97,7 @@ module control_fv (
     wire       is_ext = (instr == 8'hFA);
     wire       is_hlt = (instr == 8'hF0);
     wire       is_dma = (instr == 8'hFB);
+    wire       is_djnz = (instr == 8'hFD);
     wire       is_in  = (instr == 8'hF9) ||
                         ((opcode == 4'hE) && (instr[1:0] == 2'b01));
     wire       needs_operand =
@@ -105,7 +106,7 @@ module control_fv (
         (fetched == 8'hF4) || (fetched == 8'hF5) ||
         (fetched == 8'hF6) || (fetched == 8'hF7) ||
         (fetched == 8'hF8) || (fetched == 8'hF9) ||
-        (fetched == 8'hFA);
+        (fetched == 8'hFD) || (fetched == 8'hFA);
 
     // ---------------------------------------------------------------
     // Trace initialisation: reset is asserted at time 0.
@@ -141,7 +142,8 @@ module control_fv (
     always @* if (f_past_valid) assert (!pc_inc       || state_obs == S_FETCH ||
                                         state_obs == S_OPR   ||
                                         state_obs == S_OPR2);
-    always @* if (f_past_valid) assert (!pc_load      || state_obs == S_EXEC || state_obs == S_IRQ);
+    always @* if (f_past_valid) assert (!pc_load      || state_obs == S_EXEC ||
+                                        state_obs == S_EXEC2 || state_obs == S_IRQ);
     always @* if (f_past_valid) assert (!pc_from_vec  || state_obs == S_IRQ);
     always @* if (f_past_valid) assert (!flag_save    || state_obs == S_IRQ);
     always @* if (f_past_valid) assert (!flag_restore || state_obs == S_EXEC);
@@ -163,6 +165,17 @@ module control_fv (
     always @* if (f_past_valid) assert (!addr_alu     || state_obs == S_EXEC);
     always @* if (f_past_valid) assert (!ext          || state_obs == S_EXEC || state_obs == S_EXEC2);
     always @* if (f_past_valid) assert (!dma_start    || state_obs == S_EXEC);
+    // DJNZ reuses the ALU subtractor: S_EXEC writes B-- (flags in the next
+    // cycle), then S_EXEC2 branches on the registered Z flag.
+    always @* if (f_past_valid && state_obs == S_EXEC && is_djnz) begin
+        assert (rf_we && rf_waddr == 2'b01);
+        assert (alu_op == 4'h6 && sel_a_rs && sel_one);
+        assert (flags_we && !flags_c_we);
+        assert (!pc_load);
+    end
+    always @* if (f_past_valid && state_obs == S_EXEC2 && is_djnz) begin
+        assert (pc_load == !flag_z);
+    end
 
     // While the DMA engine owns the RAM the CPU issues no memory or register
     // operation; it only waits for `dma_done`.
@@ -222,6 +235,8 @@ module control_fv (
                     assert (nstate_obs == S_DMA_WAIT);
                 else if (is_in)
                     assert (nstate_obs == S_IN);
+                else if (is_djnz)
+                    assert (nstate_obs == S_EXEC2);
                 else if (is_ext && (xsub == 4'hC || xsub == 4'hD))
                     assert (nstate_obs == S_EXEC2);
                 else if (is_hlt)

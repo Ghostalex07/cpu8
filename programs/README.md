@@ -19,6 +19,7 @@ make wave PROG=programs/countdown  # Opens GTKWave
 | `anditest.asm` | Bit-immediate instructions `ANDI`/`ORI`/`XORI` | Applies the three immediate logic operations to `A` and prints the results. |
 | `callret.asm` | Calls/subroutines with `CALL`/`RET` | Correct return flow after a subroutine. |
 | `countdown.asm` | Countdown loop | Conditional/unconditional branches, loops. |
+| `djnztest.asm` | `DJNZ` counted loop | Decrements `B` and branches until zero, printing `5 4 3 2 1`; halt-based, compared by `make progtests`. |
 | `dmatest.asm` | `DMA` block copy | Forward, overlapping (`memmove`) and zero-length transfers; checks the copied bytes and that `C=0` leaves the destination untouched. |
 | `extensions.asm` | ISA extensions (Phase 8) | Immediates `ADDI`/`SUBI`/`CMPI`, indexed `LD/ST [rs+off]` (incl. negative offset) and signed (`JLT/JGE/JLE/JGT`) and status (`JVS/JVC/JMI/JPL`) branches. |
 | `extensions3.asm` | Extended instructions behind the `0xFA` prefix (Phase 12) | `NEG`, `NOT`, `ADC`, `SBC`, `SWAP`/`XCHG`, `ROL`, `ROR` and 16-bit `LDW`/`STW`, including the carry/borrow and the address bit 8 going to `C`. |

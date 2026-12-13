@@ -8,8 +8,9 @@ breakpoints, watchpoints, register/memory dumps and on-the-fly disassembly.
 It also reports the **cycle** count: it models the 9-state FSM of
 ``rtl/control.v`` (FETCH + EXEC = 2 cycles for 1-byte instructions,
 FETCH + OPR + EXEC = 3 for 2-byte ones, one extra S_IN wait state for ``IN``,
-and 2 cycles per interrupt serviced), so it can be used to measure the CPI of
-a program.
+one extra S_EXEC2 cycle for ``DJNZ`` and the 16-bit pair operations, and 2
+cycles per interrupt serviced), so it can be used to measure the CPI of a
+program.
 
 Usage::
 
@@ -364,6 +365,8 @@ class Debugger:
             and pc + 1 < len(mem)
             and ((mem[pc + 1] >> 4) in (iss_mod.XOP_ADCW, iss_mod.XOP_SUBW))
         ):
+            n += 1
+        if first == 0xFD:  # DJNZ: decrement in EXEC, branch in EXEC2
             n += 1
         return n
 

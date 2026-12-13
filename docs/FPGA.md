@@ -108,8 +108,8 @@ so `build/top.bin` is always the default demo and matches the committed
 `cpu8/fpga/top.bin.sha256`.
 
 The area/timing report expects the pinned YoWASP toolchain (yosys 0.69 /
-nextpnr 0.11). With the DMA engine the design uses **1256/1280 logic cells
-(98 %)** and closes timing at **25.74 MHz** with nextpnr constrained to 16 MHz,
+nextpnr 0.11). With the DMA engine the design uses **1273/1280 logic cells
+(99 %)** and closes timing at **26.01 MHz** with nextpnr constrained to 16 MHz,
 leaving margin over the board's 12 MHz clock. The report enforces that 16 MHz
 target and fails if the design no longer fits the device. The pinned
 YoWASP wheels keep synthesis reproducible and are the toolchain the bitstreams
