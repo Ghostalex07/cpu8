@@ -204,6 +204,10 @@ bench:
 profile:
 	$(PYTHON) $(TOOLS_DIR)/profile.py $(ARGS)
 
+## --- Local web IDE: assemble, step and inspect programs in the browser ---
+ide:
+	$(PYTHON) $(TOOLS_DIR)/ide.py $(ARGS)
+
 ## --- Tests for the Python tools (assembler + ISA table + disassembler + ISS + debugger) ---
 pytools:
 	$(PYTHON) -m pytest $(ASM_DIR) $(TOOLS_DIR) -q
@@ -385,6 +389,8 @@ fpga-check: dirs
 ## Rebuild one of the published bitstreams and verify its committed SHA-256.
 ## Only the two release demos have a golden hash; anything else is rejected so
 ## a typo cannot silently compare the wrong bitstream against top.bin.sha256.
+## For pmod the output is *moved* to top_pmod.bin: leaving it as top.bin would
+## make a later manual release upload the wrong demo under the countdown name.
 fpga-repro:
 	@case "$(FPGA_PROG)" in \
 	  ""|countdown) prog=countdown; golden=top.bin.sha256; out=top.bin ;; \
@@ -393,7 +399,7 @@ fpga-repro:
 	     echo "            available: countdown (default), pmod"; exit 2 ;; \
 	esac; \
 	$(MAKE) --no-print-directory fpga-check FPGA_PROG=$$prog && \
-	if [ "$$out" != "top.bin" ]; then cp $(BUILD)/top.bin $(BUILD)/$$out; fi; \
+	if [ "$$out" != "top.bin" ]; then mv $(BUILD)/top.bin $(BUILD)/$$out; fi; \
 	cd $(BUILD) && sha256sum -c ../$(FPGA_DIR)/$$golden
 
 ## Build the bitstreams published in a release, plus one .sha256 per asset and
@@ -433,7 +439,7 @@ formal: dirs
 clean:
 	rm -rf $(BUILD) $(FORMAL_DIR)/*/ $(FPGA_DIR)/program.hex
 
-.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug console bench profile \
+.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug console bench profile ide \
 	pytools lint docs docs-check difftest difftest-long regress regress-update verilator \
 	coverage vlint vlint-top fmt fmt-check fpga fpga-check fpga-repro release-assets formal clean help check
 
@@ -463,6 +469,7 @@ help:
 	@echo "make console [ARGS=...] [PORT=...] (serial monitor/loader; default: monitor)"
 	@echo "make bench                         (cycle cost and CPI of the halting demos)"
 	@echo "make profile [ARGS=...]            (hottest program counters and cycles)"
+	@echo "make ide [ARGS='--port 9000']      (local web IDE at http://127.0.0.1:8000)"
 	@echo "make pytools                       (pytest: assembler, ISA table, disassembler, ISS, debugger, reports)"
 	@echo "make lint                          (ruff: lint of the Python code)"
 	@echo "make docs                          (regenerates docs/OPCODES.md from the ISA table)"

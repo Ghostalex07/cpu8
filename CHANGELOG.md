@@ -3,6 +3,22 @@
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Changes are grouped under *Unreleased* until a tag is cut.
 
+## [Unreleased]
+
+### Added
+
+- **Local web IDE (`make ide`)**: `tools/ide.py` serves a dependency-free
+  browser front end for the assembler and the ISS: edit or pick one of the
+  demos, assemble, step, run to `HLT`, and inspect registers, flags, output,
+  symbols and the full 256-byte memory. It binds to `127.0.0.1:8000` and is
+  covered by `tools/test_ide.py`; `docs/IDE.md` documents the UI and API.
+
+### Fixed
+
+- `make fpga-repro FPGA_PROG=pmod` now moves its output to
+  `build/top_pmod.bin` instead of leaving the Pmod image in `build/top.bin`,
+  where it could be uploaded under the countdown asset name.
+
 ## [1.6.0] - 2026-12-13
 
 ### Added

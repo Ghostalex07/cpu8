@@ -78,6 +78,7 @@ make flash       # build + program the iCEstick (needs iceprog)
 make console     # host console for the serial monitor/loader
 make bench       # cycle cost and CPI of the halting demos
 make profile     # hottest program counters of the halting demos
+make ide         # local web IDE (assemble, step, inspect) at 127.0.0.1:8000
 make fpga-repro  # fpga-check + verify the committed bitstream SHA-256
 make release-assets  # build the release bitstreams and their checksums
 make fpga FPGA_PROG=pmod  # Pmod input demo bitstream (see docs/FPGA.md)
@@ -178,6 +179,7 @@ The ISA includes:
   (`make docs-check` verifies it is up to date).
 - Serial monitor, loader and host console: **[`docs/CONSOLE.md`](docs/CONSOLE.md)**.
 - Benchmarks, profiling and symbol tables: **[`docs/TOOLING.md`](docs/TOOLING.md)**.
+- Local web IDE (assemble, step, registers, memory): **[`docs/IDE.md`](docs/IDE.md)**.
 
 ---
 
