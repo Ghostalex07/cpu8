@@ -2,8 +2,7 @@
 
 `make ide` starts a small, dependency-free web IDE for cpu8. It runs only on
 your machine (default `http://127.0.0.1:8000`), uses the project assembler and
-the reference simulator (ISS), and needs nothing beyond the Python standard
-library.
+the reference debugger, and needs nothing beyond the Python standard library.
 
 ```bash
 cd cpu8
@@ -16,14 +15,21 @@ expose it on a public interface (`--host 0.0.0.0` is possible but your choice).
 
 ## What it does
 
-- **Edit** an assembly program in the browser, or load one of the demos from
-  the example selector.
+- **Edit** an assembly program in the browser, open a local `.asm` file or load
+  one of the demos from the example selector; **Save .asm** downloads the
+  editor contents.
 - **Assemble & load** with the real `asm/assembler.py`; errors are shown with
   the assembler line message.
-- **Step** one instruction at a time (or ten), or **run to `HLT`** (10 000
-  instruction cap from the page).
-- **Inspect** registers A–D, PC, SP, IR, flags Z/C/N/V/I, the output port,
-  the assembler symbol table and the full 256-byte memory.
+- **Step**, **step over** a `CALL`, step ten instructions, or **run** until
+  `HLT`/the instruction cap.
+- **Breakpoints** by label, `L_00xx`, `0xNN`, `$NN` or decimal address; running
+  stops *before* executing the instruction at a breakpoint. Breakpoints are
+  listed with a one-click remove.
+- **Inspect** registers A–D, PC, SP, IR, flags Z/C/N/V/I, cycles, CPI, the
+  output port, the symbol table, the disassembly, the call stack, the stack
+  window and the full 256-byte memory.
+- **Edit memory** by writing hex bytes at an address (useful for data tables and
+  for experimenting with self-modifying code).
 - **Reset** the simulator without reassembling.
 
 Includes are resolved relative to `cpu8/programs`, so `lib/uart_tx.inc` and
@@ -37,26 +43,31 @@ The page is a thin client over JSON endpoints:
 | Method | Path | Body | Returns |
 |---|---|---|---|
 | `GET` | `/` | – | the HTML application |
-| `GET` | `/api/state` | – | current simulator state |
+| `GET` | `/api/state` | – | current debugger state |
 | `POST` | `/api/load` | `{"source": "..."}` | assemble and reset |
-| `POST` | `/api/step` | `{"steps": 1}` | execute up to N instructions |
-| `POST` | `/api/run` | `{"steps": 10000}` | execute until `HLT` or the cap |
+| `POST` | `/api/step` | `{"steps": 1, "over": false}` | execute up to N instructions |
+| `POST` | `/api/run` | `{"steps": 100000}` | execute until `HLT`, a breakpoint or the cap |
 | `POST` | `/api/reset` | `{}` | reset the current image |
+| `POST` | `/api/breakpoint` | `{"target": "loop", "enabled": true}` | add/remove a breakpoint |
+| `POST` | `/api/write` | `{"address": 128, "values": [1, 2]}` | patch memory |
+| `POST` | `/api/example` | `{"name": "countdown"}` | load a demo source |
 
-Assembly failures return HTTP 400 with `{"ok": false, "error": "..."}`.
+Assembly and validation failures return HTTP 400 with
+`{"ok": false, "error": "..."}`.
 
 ## Design and tests
 
-`tools/ide.py` keeps one `Session` (source, assembled bytes, labels and an
-`ISS`) behind a lock; `ThreadingHTTPServer` serves the page and the API. The
-state payload includes the symbol table, the listing, registers, flags, output
-bytes and the whole memory, so the browser needs no other data source.
+`tools/ide.py` keeps one `Session` (source, assembled bytes, labels and a
+`TrackedDebugger`) behind a lock; `ThreadingHTTPServer` serves the page and the
+API. `TrackedDebugger` subclasses `tools/debugger.Debugger`, so the IDE gets the
+same cycle model as `make bench`, plus a best-effort call stack: `CALL` pushes
+the return address and `RET` pops it.
 
 `tools/test_ide.py` starts the server on an ephemeral port and exercises the
-HTML page, assembling, single-stepping, running to `HLT`, resetting, reading
-memory and the assembler-error path. The suite is part of `make pytools` and
-therefore of `make check`.
+HTML page, assembling, single-stepping, running to `HLT`, breakpoints, cycles,
+memory writes, step-over, reset and the assembler-error path. The suite is part
+of `make pytools` and therefore of `make check`.
 
-The IDE follows the same model as `tools/bench.py` and `tools/profile.py`: the
-ISS reproduces architectural state, not RTL cycles. Use `make bench`/`make
-profile` for the cycle model and the RTL testbenches for hardware behaviour.
+The debugger's cycle counts follow `tools/debugger.py` (control-FSM model), not
+gate-level timing. Use `make bench`/`make profile` for batch cycle analysis and
+the RTL testbenches for hardware behaviour.

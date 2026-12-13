@@ -3,6 +3,27 @@
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Changes are grouped under *Unreleased* until a tag is cut.
 
+## [1.8.0] - 2026-12-13
+
+### Added
+
+- **IDE 2.0**: the web IDE now drives `tools/debugger.Debugger`, so it reports
+  real cycle counts and CPI, supports breakpoints by label/address, step-over of
+  `CALL`, a best-effort call stack, the disassembly, memory editing and
+  open/save of `.asm` files. The API gains `/api/breakpoint` and `/api/write`;
+  `tools/test_ide.py` covers the new paths.
+- **Source-level multi-file linker**: `tools/link.py` + `make link` joins
+  several `.asm` modules, resolves labels globally, keeps each module's `.org`
+  and `.include` paths, and can emit a map and a listing. A working example
+  lives in `cpu8/examples/multifile`.
+- **Timer/watchdog integration proof**: `formal/watchdog_timer_fv.sv` proves
+  that the shared free-running `tick_ms` keeps its rate while the CPU rearms the
+  timer, that a timer write never clears the watchdog, and that the watchdog
+  decrements and latches exactly. `make formal` now runs ten proofs.
+- **Tutorial and packaging**: `docs/TUTORIAL.md` walks from installation to
+  simulation, IDE, linker, console and FPGA; `docs/PACKAGING.md` documents
+  reproducible assets and the new `make dist` source tarball target.
+
 ## [1.7.0] - 2026-12-13
 
 ### Added

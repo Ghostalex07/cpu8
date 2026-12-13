@@ -44,6 +44,21 @@ cat /tmp/sort.sym
 Format: one `NAME=0xADDR` per line, sorted by address. `-l/--listado` still
 prints the address/bytes/source listing.
 
+## Multi-file linker
+
+`tools/link.py` assembles several `.asm` modules as one program, so labels are
+global and cross-module calls resolve:
+
+```bash
+python3 tools/link.py main.asm math.asm -o build/app.hex \
+    --map build/app.map --listing build/app.lst
+```
+
+Each module keeps its own `.org` and its own `.include` paths (they are resolved
+relative to the module file); duplicate labels are an error. This is a
+source-level linker, not a relocatable object format. A complete example lives
+in `cpu8/examples/multifile`.
+
 ## Regression and coverage
 
 ```bash

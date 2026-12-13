@@ -18,7 +18,11 @@ instruction profiler, the reusable assembly library (`mem.inc`, `uart_tx.inc`,
 kept the same bitstreams as `v1.4.0` because those were host-side changes;
 `v1.6.0` adds the `DJNZ` counted-loop instruction, so the FPGA design and its
 bitstreams change; `v1.7.0` adds the local web IDE (`make ide`), a host-side
-tool that keeps the same bitstreams as `v1.6.0`.
+tool that keeps the same bitstreams as `v1.6.0`; `v1.8.0` grows the IDE into a
+full debugger (cycles, breakpoints, step-over, call stack and memory editing),
+adds the source-level multi-file linker (`make link`), a timer/watchdog
+integration proof and the tutorial/packaging guides, again with the same
+bitstreams as `v1.6.0`.
 
 ## Assets
 
@@ -109,15 +113,15 @@ fails even if it still fits and meets timing.
 5. Commit and push `main`.
 6. Create an **annotated** tag and push it:
    ```bash
-   git tag -a v1.7.0 -m "cpu8 v1.7.0: local web IDE"
+   git tag -a v1.8.0 -m "cpu8 v1.8.0: IDE debugger, linker and tutorial"
    git push origin main
-   git push origin v1.7.0
+   git push origin v1.8.0
    ```
 7. Create the GitHub release with the assets:
    ```bash
-   gh release create v1.7.0 \
-     --title "cpu8 v1.7.0" \
-     --notes-file /tmp/cpu8-v1.7.0-notes.md \
+   gh release create v1.8.0 \
+     --title "cpu8 v1.8.0" \
+     --notes-file /tmp/cpu8-v1.8.0-notes.md \
      cpu8/build/top.bin \
      cpu8/build/top.bin.sha256 \
      cpu8/build/top_pmod.bin \

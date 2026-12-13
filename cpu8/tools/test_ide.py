@@ -87,3 +87,69 @@ def test_ide_reports_assembler_errors():
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_ide_breakpoints_cycles_memory_and_step_over():
+    server, base = _server()
+    try:
+        status, loaded = _post(base, "/api/load", {"source": ide.DEFAULT_SOURCE})
+        assert status == 200
+        assert "LDI" in loaded["disassembly"][0]
+
+        status, state = _post(base, "/api/breakpoint", {"target": "loop", "enabled": True})
+        assert status == 200
+        assert state["breakpoints"] == [2]
+
+        status, state = _post(base, "/api/step", {"steps": 1})
+        assert status == 200
+        assert state["cycles"] == 3
+        assert state["cpi"] == "3.00"
+
+        # Running stops before executing the instruction at the breakpoint.
+        status, state = _post(base, "/api/run", {"steps": 1000})
+        assert status == 200
+        assert state["halted"] is False
+        assert state["registers"]["PC"] == 2
+
+        status, state = _post(base, "/api/breakpoint", {"target": "loop", "enabled": False})
+        assert status == 200
+        assert state["breakpoints"] == []
+
+        status, state = _post(base, "/api/write", {"address": 0x80, "values": [1, 2, 3]})
+        assert status == 200
+        assert state["memory"][0x80:0x83] == [1, 2, 3]
+
+        status, error = _post(base, "/api/breakpoint", {"target": "nope", "enabled": True})
+        assert status == 400
+        assert error["ok"] is False
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_ide_step_over_a_call():
+    server, base = _server()
+    source = """\
+        LDI A, 1
+        CALL sub
+        OUT A
+        HLT
+sub:    LDI A, 2
+        RET
+"""
+    try:
+        status, loaded = _post(base, "/api/load", {"source": source})
+        assert status == 200
+        assert loaded["labels"] == {"sub": 6}
+
+        status, state = _post(base, "/api/step", {"steps": 1, "over": True})
+        assert status == 200
+        assert state["registers"]["PC"] == 2
+
+        status, state = _post(base, "/api/step", {"steps": 1, "over": True})
+        assert status == 200
+        assert state["registers"]["A"] == 2
+        assert state["registers"]["PC"] == 4
+    finally:
+        server.shutdown()
+        server.server_close()

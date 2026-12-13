@@ -208,6 +208,18 @@ profile:
 ide:
 	$(PYTHON) $(TOOLS_DIR)/ide.py $(ARGS)
 
+## --- Link several .asm modules at source level into one .hex ---
+link:
+	$(PYTHON) $(TOOLS_DIR)/link.py $(ARGS)
+
+## --- Source tarball of the current commit (release/packaging aid) ---
+dist: dirs
+	@version=$$(git describe --tags --always --dirty); \
+	tar=$(BUILD)/cpu8-$$version.tar.gz; \
+	git archive --format=tar.gz --prefix=cpu8-$$version/ -o "$$tar" HEAD; \
+	echo "dist: $$tar"; \
+	sha256sum "$$tar" | tee "$$tar.sha256"
+
 ## --- Tests for the Python tools (assembler + ISA table + disassembler + ISS + debugger) ---
 pytools:
 	$(PYTHON) -m pytest $(ASM_DIR) $(TOOLS_DIR) -q
@@ -439,7 +451,7 @@ formal: dirs
 clean:
 	rm -rf $(BUILD) $(FORMAL_DIR)/*/ $(FPGA_DIR)/program.hex
 
-.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug console bench profile ide \
+.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug console bench profile ide link dist \
 	pytools lint docs docs-check difftest difftest-long regress regress-update verilator \
 	coverage vlint vlint-top fmt fmt-check fpga fpga-check fpga-repro release-assets formal clean help check
 
@@ -470,6 +482,8 @@ help:
 	@echo "make bench                         (cycle cost and CPI of the halting demos)"
 	@echo "make profile [ARGS=...]            (hottest program counters and cycles)"
 	@echo "make ide [ARGS='--port 9000']      (local web IDE at http://127.0.0.1:8000)"
+	@echo "make link ARGS='a.asm b.asm -o app.hex' (source-level linker)"
+	@echo "make dist                          (source tarball + SHA-256 of HEAD)"
 	@echo "make pytools                       (pytest: assembler, ISA table, disassembler, ISS, debugger, reports)"
 	@echo "make lint                          (ruff: lint of the Python code)"
 	@echo "make docs                          (regenerates docs/OPCODES.md from the ISA table)"
