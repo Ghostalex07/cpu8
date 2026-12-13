@@ -4,11 +4,12 @@
 ;  Prints a banner and provides a tiny binary protocol over the UART:
 ;    H                     -> help text
 ;    L origin len <bytes>  -> write len bytes at origin, replies K or E
+;    R origin len          -> send len bytes from origin (no terminator)
 ;    G origin              -> jump to origin (a loaded program)
 ;  Any other byte is echoed back.
 ;
-;  Loaded images must live in 0x90..0xDF: the monitor and its strings occupy
-;  0x00..0x8F, and the hardware stack starts at SP = 0xF0 and grows down, so
+;  Loaded images must live in 0xB0..0xDF: the monitor and its strings occupy
+;  0x00..0xAF, and the hardware stack starts at SP = 0xF0 and grows down, so
 ;  0xE0..0xEF are kept free for the monitor's calls and the loaded program.
 ;  The host console (tools/console.py) speaks this protocol.
 ;
@@ -27,6 +28,8 @@ loop:
         JZ cmd_help
         CMPI A, 0x4C            ; 'L'
         JZ cmd_load
+        CMPI A, 0x52            ; 'R'
+        JZ cmd_read
         CMPI A, 0x47            ; 'G'
         JZ cmd_go
         CALL putchar            ; unknown command: echo
@@ -47,8 +50,8 @@ cmd_load:
         OR A, A
         JZ cmd_error            ; len must be >= 1
         MOV A, B
-        CMPI A, 0x90
-        JNC cmd_error           ; origin >= 0x90
+        CMPI A, 0xB0
+        JNC cmd_error           ; origin >= 0xB0
         MOV A, B
         ADD A, C
         JC cmd_error            ; 16-bit overflow
@@ -64,10 +67,27 @@ load_loop:
         CALL putchar
         JMP loop
 
+; ---- R origin len: dump len bytes from origin, high byte of the sum must fit.
+cmd_read:
+        CALL getchar
+        MOV B, A                ; origin
+        CALL getchar
+        MOV C, A                ; len
+        MOV A, C
+        OR A, A
+        JZ cmd_error            ; len must be >= 1
+read_loop:
+        LD A, [B]
+        CALL putchar
+        INC B
+        DEC C
+        JNZ read_loop
+        JMP loop
+
 ; ---- G origin: jump to a loaded program (PUSH A; RET is an indirect jump).
 cmd_go:
         CALL getchar
-        CMPI A, 0x90
+        CMPI A, 0xB0
         JNC cmd_error
         CMPI A, 0xE0
         JC cmd_error
@@ -110,4 +130,4 @@ ps_end:
         RET
 
 banner: .db "cpu8\r\n", 0
-help:   .db "H help L load G go\r\n", 0
+help:   .db "H help L load R read G go\r\n", 0

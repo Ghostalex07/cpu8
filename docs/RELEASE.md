@@ -10,7 +10,10 @@ DMA block-copy instruction, the bit-immediate instructions, assembler
 macros/includes, the mini monitor, standalone SPI/watchdog/I2C peripherals and
 the formal proofs for the timer, UART transmitter and DMA; `v1.3.0` adds the
 serial loader and host console, the cycle benchmark, and shares the millisecond
-prescaler between the timer and the watchdog to free FPGA area.
+prescaler between the timer and the watchdog to free FPGA area; `v1.4.0` adds
+memory readback (`R`/`console dump`) and a formal proof of the watchdog. It
+keeps the same bitstreams as `v1.3.0` because the monitor is not part of the
+released `countdown`/`pmod` images.
 
 ## Assets
 
@@ -101,15 +104,15 @@ fails even if it still fits and meets timing.
 5. Commit and push `main`.
 6. Create an **annotated** tag and push it:
    ```bash
-   git tag -a v1.3.0 -m "cpu8 v1.3.0: serial loader, host console and shared prescaler"
+   git tag -a v1.4.0 -m "cpu8 v1.4.0: memory readback, console dump and watchdog proof"
    git push origin main
-   git push origin v1.3.0
+   git push origin v1.4.0
    ```
 7. Create the GitHub release with the assets:
    ```bash
-   gh release create v1.3.0 \
-     --title "cpu8 v1.3.0" \
-     --notes-file /tmp/cpu8-v1.3.0-notes.md \
+   gh release create v1.4.0 \
+     --title "cpu8 v1.4.0" \
+     --notes-file /tmp/cpu8-v1.4.0-notes.md \
      cpu8/build/top.bin \
      cpu8/build/top.bin.sha256 \
      cpu8/build/top_pmod.bin \

@@ -40,17 +40,17 @@ def test_monitor_image_fits_below_load_window() -> None:
 
 
 def test_check_image_accepts_monitor_window() -> None:
-    console.check_image(0x90, bytes(0xE0 - 0x90))
+    console.check_image(0xB0, bytes(0xE0 - 0xB0))
     console.check_image(0xDF, b"\x00")
 
 
 @pytest.mark.parametrize(
     ("origin", "size", "match"),
     [
-        (0x8F, 1, "overlaps the monitor"),
-        (0x90, 0, "empty"),
+        (0xAF, 1, "overlaps the monitor"),
+        (0xB0, 0, "empty"),
         (0xE0, 0x11, "past the stack"),
-        (0x90, 0x100, "too large"),
+        (0xB0, 0x100, "too large"),
     ],
 )
 def test_check_image_rejects_invalid(origin: int, size: int, match: str) -> None:
@@ -59,20 +59,28 @@ def test_check_image_rejects_invalid(origin: int, size: int, match: str) -> None
 
 
 def test_normalize_image_strips_org_padding() -> None:
-    image = bytes(0x90) + b"\x10\x5a\xf0"
-    assert console.normalize_image(0x90, image) == b"\x10\x5a\xf0"
+    image = bytes(0xB0) + b"\x10\x5a\xf0"
+    assert console.normalize_image(0xB0, image) == b"\x10\x5a\xf0"
 
 
 def test_normalize_image_keeps_unpadded_code() -> None:
-    assert console.normalize_image(0x90, b"\x10\x5a\xf0") == b"\x10\x5a\xf0"
+    assert console.normalize_image(0xB0, b"\x10\x5a\xf0") == b"\x10\x5a\xf0"
 
 
 def test_load_frame_layout() -> None:
-    frame = console.load_frame(0x90, b"\x01\x02\x03")
-    assert frame == b"L\x90\x03\x01\x02\x03"
+    frame = console.load_frame(0xB0, b"\x01\x02\x03")
+    assert frame == b"L\xb0\x03\x01\x02\x03"
 
 
 def test_run_frame() -> None:
-    assert console.run_frame(0x90) == b"G\x90"
+    assert console.run_frame(0xB0) == b"G\xb0"
     with pytest.raises(ValueError, match="origin"):
-        console.run_frame(0x8F)
+        console.run_frame(0xAF)
+
+
+def test_read_frame() -> None:
+    assert console.read_frame(0xB0, 3) == b"R\xb0\x03"
+    with pytest.raises(ValueError, match="length"):
+        console.read_frame(0xB0, 0)
+    with pytest.raises(ValueError, match="past the 256-byte memory"):
+        console.read_frame(0xF0, 0x11)

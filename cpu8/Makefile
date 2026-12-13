@@ -187,7 +187,8 @@ debug:
 ## --- Host console for the serial monitor and loader (tools/console.py) ---
 ## `make console` opens the interactive monitor; pass ARGS for load/run, e.g.
 ##   make console ARGS="load programs/anditest.hex"
-##   make console ARGS="run --origin 0x90"
+##   make console ARGS="run --origin 0xB0"
+##   make console ARGS="dump --origin 0xB0 --length 16"
 ## The port defaults to /dev/ttyUSB1 and can be overridden with PORT=.
 console: dirs
 	$(PYTHON) $(TOOLS_DIR)/console.py $(if $(PORT),--port $(PORT),) $(if $(ARGS),$(ARGS),monitor)

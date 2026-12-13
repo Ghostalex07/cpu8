@@ -7,19 +7,21 @@ iCEstick UART (115200 8N1):
 * ``H`` prints a help line.
 * ``L origin len <data>`` writes ``len`` bytes at ``origin`` and answers ``K``
   or ``E``.
+* ``R origin len`` sends ``len`` bytes from ``origin`` with no terminator.
 * ``G origin`` jumps to a loaded image.
 
-The monitor occupies 0x00..0x8F and the stack starts at 0xF0 and grows down,
-so loadable images must fit in 0x90..0xDF; 0xE0..0xEF are left as stack
-headroom for the monitor and the loaded program.  Use ``--origin 0x90`` (the default)
-for programs assembled with ``.org 0x0090``.
+The monitor occupies 0x00..0xAF and the stack starts at 0xF0 and grows down,
+so loadable images must fit in 0xB0..0xDF; 0xE0..0xEF are left as stack
+headroom for the monitor and the loaded program.  Use ``--origin 0xB0`` (the default)
+for programs assembled with ``.org 0x00B0``.
 
 This module only needs the standard library: no pyserial.  Run it with
 ``make console`` or directly::
 
     python3 tools/console.py monitor --port /dev/ttyUSB1
-    python3 tools/console.py load programs/anditest.hex --origin 0x90
-    python3 tools/console.py run --origin 0x90
+    python3 tools/console.py load programs/anditest.hex --origin 0xB0
+    python3 tools/console.py dump --origin 0xB0 --length 16
+    python3 tools/console.py run --origin 0xB0
 
 Press Ctrl-] to leave ``monitor`` mode.
 """
@@ -34,7 +36,7 @@ import termios
 import tty
 from pathlib import Path
 
-LOAD_MIN = 0x90
+LOAD_MIN = 0xB0
 LOAD_MAX_END = 0xE0
 DEFAULT_BAUD = 115200
 DEFAULT_PORT = "/dev/ttyUSB1"
@@ -101,6 +103,17 @@ def run_frame(origin: int) -> bytes:
     if not LOAD_MIN <= origin < LOAD_MAX_END:
         raise ValueError(f"origin must be in {LOAD_MIN:#04x}..{LOAD_MAX_END - 1:#04x}")
     return bytes([ord("G"), origin])
+
+
+def read_frame(origin: int, length: int) -> bytes:
+    """Build the ``R`` command frame for a memory readback."""
+    if not 0 <= origin <= 0xFF:
+        raise ValueError(f"origin out of range: {origin:#x}")
+    if not 1 <= length <= 0xFF:
+        raise ValueError(f"length must be 1..255: {length}")
+    if origin + length > 0x100:
+        raise ValueError(f"read ends at {origin + length:#04x}, past the 256-byte memory")
+    return bytes([ord("R"), origin, length])
 
 
 class SerialPort:
@@ -216,6 +229,19 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_dump(args: argparse.Namespace) -> int:
+    frame = read_frame(args.origin, args.length)
+    with SerialPort(args.port, args.baud) as port:
+        port.write(frame)
+        data = port.read_exact(args.length)
+    for offset in range(0, len(data), 16):
+        chunk = data[offset : offset + 16]
+        hexpart = " ".join(f"{byte:02x}" for byte in chunk)
+        text = "".join(chr(byte) if 32 <= byte < 127 else "." for byte in chunk)
+        print(f"{args.origin + offset:04x}: {hexpart:<47}  {text}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="cpu8 serial monitor console")
     parser.add_argument(
@@ -237,6 +263,11 @@ def build_parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="jump to a loaded image")
     run.add_argument("--origin", type=lambda s: int(s, 0), default=LOAD_MIN)
     run.set_defaults(func=cmd_run)
+
+    dump = sub.add_parser("dump", help="read memory back from the monitor")
+    dump.add_argument("--origin", type=lambda s: int(s, 0), default=LOAD_MIN)
+    dump.add_argument("--length", type=lambda s: int(s, 0), required=True)
+    dump.set_defaults(func=cmd_dump)
     return parser
 
 

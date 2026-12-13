@@ -165,18 +165,20 @@ UART (115200 8N1, `/dev/ttyUSB1` on most systems). It answers a binary protocol:
 |---|---|---|
 | `H` | `48` | help line |
 | `L` | `4C origin len` + `len` bytes | `K` (0x4B) or `E` (0x45) |
+| `R` | `52 origin len` | `len` raw bytes |
 | `G` | `47 origin` | none; jumps to the loaded image |
 
-The monitor and its strings occupy `0x00..0x8F`; the hardware stack starts at
-`0xF0` and grows down, so loadable images must fit in `0x90..0xDF` and
-`0xE0..0xEF` are kept as stack headroom. Assemble them with `.org 0x0090`; the
+The monitor and its strings occupy `0x00..0xAF`; the hardware stack starts at
+`0xF0` and grows down, so loadable images must fit in `0xB0..0xDF` and
+`0xE0..0xEF` are kept as stack headroom. Assemble them with `.org 0x00B0`; the
 console strips the leading zero padding that the assembler emits for the gap.
 The host side is `tools/console.py` (standard library only, no pyserial):
 
 ```bash
 make console                                  # interactive monitor (Ctrl-] exits)
-make console ARGS="load programs/anditest.hex --origin 0x90"
-make console ARGS="run --origin 0x90"
+make console ARGS="load programs/anditest.hex --origin 0xB0"
+make console ARGS="dump --origin 0xB0 --length 16"
+make console ARGS="run --origin 0xB0"
 ```
 
 `PORT=/dev/ttyUSB0` overrides the default device. A loaded program that ends in

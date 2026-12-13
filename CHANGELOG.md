@@ -5,6 +5,20 @@ Changes are grouped under *Unreleased* until a tag is cut.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-13
+
+### Added
+
+- **Memory readback from the monitor**: `programs/monitor.asm` answers
+  `R origin len` with the raw bytes, so the host console can verify a load.
+  The monitor now occupies `0x00..0xAF`; loadable images use `0xB0..0xDF`
+  (`0xE0..0xEF` stay as stack headroom). `tools/console.py` gains a `dump`
+  subcommand and `tb/top_monitor_tb.v` checks a readback after loading.
+- **Formal proof of the watchdog**: `formal/watchdog_fv.sv` (+ `watchdog.sby`)
+  checks that a write clears and reloads the countdown, that `irq` mirrors
+  `timeout`, that the counter only decreases by one per `tick_ms`, and that a
+  timeout latches until the next write or reset.
+
 ## [1.3.0] - 2026-12-13
 
 ### Added

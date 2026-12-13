@@ -4,8 +4,8 @@
 //  top_monitor_tb.v - integration test for programs/monitor.asm
 //
 //  The top runs the mini serial monitor.  The bench sends 'H' on the UART RX
-//  line and captures the TX line, checking that the banner and the help line
-//  are printed.  UART_DIV is reduced to 4 to keep the simulation short; the
+//  line and captures the TX line, checking the banner, the help line, the
+//  loader acknowledgement and a memory readback.  UART_DIV is reduced to 4 to keep the simulation short; the
 //  monitor logic itself is baud-independent.
 // ============================================================================
 module top_monitor_tb;
@@ -78,7 +78,7 @@ module top_monitor_tb;
   // Expected byte strings (NUL terminators are not transmitted).  Written as
   // numeric bytes because some simulators do not support "\r" in literals.
   localparam integer BANNER_N = 6;
-  localparam integer HELP_N = 20;
+  localparam integer HELP_N = 27;
   reg [7:0] exp_banner[0:BANNER_N-1];
   reg [7:0] exp_help[0:HELP_N-1];
 
@@ -108,12 +108,19 @@ module top_monitor_tb;
     exp_help[11]  = 8'h61;  // a
     exp_help[12]  = 8'h64;  // d
     exp_help[13]  = 8'h20;
-    exp_help[14]  = 8'h47;  // G
+    exp_help[14]  = 8'h52;  // R
     exp_help[15]  = 8'h20;
-    exp_help[16]  = 8'h67;  // g
-    exp_help[17]  = 8'h6F;  // o
-    exp_help[18]  = 8'h0D;
-    exp_help[19]  = 8'h0A;
+    exp_help[16]  = 8'h72;  // r
+    exp_help[17]  = 8'h65;  // e
+    exp_help[18]  = 8'h61;  // a
+    exp_help[19]  = 8'h64;  // d
+    exp_help[20]  = 8'h20;
+    exp_help[21]  = 8'h47;  // G
+    exp_help[22]  = 8'h20;
+    exp_help[23]  = 8'h67;  // g
+    exp_help[24]  = 8'h6F;  // o
+    exp_help[25]  = 8'h0D;
+    exp_help[26]  = 8'h0A;
 
     $readmemh("programs/monitor.hex", dut.cpu_i.u_ram.mem);
 
@@ -142,9 +149,9 @@ module top_monitor_tb;
       errors = errors + 1;
     end
 
-    // Loader: L 0x90 3 11 22 33 -> K, RAM written.
+    // Loader: L 0xB0 3 11 22 33 -> K, RAM written.
     send_byte(8'h4C);  // 'L'
-    send_byte(8'h90);
+    send_byte(8'hB0);
     send_byte(8'h03);
     send_byte(8'h11);
     send_byte(8'h22);
@@ -161,12 +168,33 @@ module top_monitor_tb;
       $display("  FAIL: load reply=%02X expected 4B", rxbuf[BANNER_N+HELP_N]);
       errors = errors + 1;
     end
-    if (dut.cpu_i.u_ram.mem[8'h90] !== 8'h11) begin
-      $display("  FAIL: mem[90]=%02X expected 11", dut.cpu_i.u_ram.mem[8'h90]);
+    if (dut.cpu_i.u_ram.mem[8'hB0] !== 8'h11) begin
+      $display("  FAIL: mem[B0]=%02X expected 11", dut.cpu_i.u_ram.mem[8'hB0]);
       errors = errors + 1;
     end
-    if (dut.cpu_i.u_ram.mem[8'h92] !== 8'h33) begin
-      $display("  FAIL: mem[92]=%02X expected 33", dut.cpu_i.u_ram.mem[8'h92]);
+    if (dut.cpu_i.u_ram.mem[8'hB2] !== 8'h33) begin
+      $display("  FAIL: mem[B2]=%02X expected 33", dut.cpu_i.u_ram.mem[8'hB2]);
+      errors = errors + 1;
+    end
+
+    // Readback: R 0xB0 3 -> 11 22 33.
+    send_byte(8'h52);  // 'R'
+    send_byte(8'hB0);
+    send_byte(8'h03);
+
+    guard = 0;
+    while (n < (BANNER_N + HELP_N + 4) && guard < 20000) begin
+      @(posedge clk);
+      guard = guard + 1;
+    end
+    repeat (100) @(posedge clk);
+
+    if (rxbuf[BANNER_N+HELP_N+1] !== 8'h11) begin
+      $display("  FAIL: read[0]=%02X expected 11", rxbuf[BANNER_N+HELP_N+1]);
+      errors = errors + 1;
+    end
+    if (rxbuf[BANNER_N+HELP_N+3] !== 8'h33) begin
+      $display("  FAIL: read[2]=%02X expected 33", rxbuf[BANNER_N+HELP_N+3]);
       errors = errors + 1;
     end
 

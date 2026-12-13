@@ -27,7 +27,7 @@ make wave PROG=programs/countdown  # Opens GTKWave
 | `indirect.asm` | Indirect addressing `[rs]` | Register-indirect load/store. |
 | `irq.asm` | Hardware interrupt | IRQ handling with `IRQ_VECTOR=0x10`. Verifies it is handled **once**; the handler returns with `RETI`, which restores `C,Z,N,V`. |
 | `logic.asm` | Bitwise and shift instructions | `OR`/`XOR` (Z/N from the result), `SHL`/`SHR` (the displaced bit goes to `C`) and `ROL`/`ROR` rotating **through** `C`, including the round trip `0x40 -> 0x81 -> 0x40`. |
-| `monitor.asm` | iCEstick serial monitor | Prints a banner, echoes received bytes and answers `H` with a help line. Endless loop; covered by `tb/top_monitor_tb.v` and buildable with `make fpga FPGA_PROG=monitor`. |
+| `monitor.asm` | iCEstick serial monitor and loader | Prints a banner, loads images with `L`, reads memory with `R`, jumps with `G`, answers `H` with a help line and echoes unknown bytes. Endless loop; covered by `tb/top_monitor_tb.v` and buildable with `make fpga FPGA_PROG=monitor`. |
 | `multiply.asm` | Multiplication by repeated addition | Algorithm with loops and an accumulator. |
 | `muldiv.asm` | Hardware `MUL`/`DIV` (Phase 9) | Multiplication, overflow (`C=1`), division and division by zero (`C=1`). |
 | `inout.asm` | `IN` input and port output `OUT n, rd` (Phase 9) | Reads the input port and writes to ports 0/1/2. |

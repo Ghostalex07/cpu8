@@ -71,7 +71,7 @@ make pytools     # pytest: assembler, ISA table, disassembler, ISS, debugger, FP
 make vlint       # Verilator -Wall analysis of the RTL (must be clean)
 make verilator   # C++ co-simulation of the whole processor
 make coverage    # Verilator line and toggle/branch coverage of the RTL
-make formal      # SymbiYosys proofs of the ALU, FSM, PC, register file, timer and UART TX
+make formal      # SymbiYosys proofs of the ALU, FSM, PC, register file, DMA, timer, watchdog and UART TX
 make fpga-check  # FPGA synthesis + area/timing budget
 make flash       # build + program the iCEstick (needs iceprog)
 make console     # host console for the serial monitor/loader
@@ -193,7 +193,8 @@ The project relies on several layers of checking, all runnable locally:
   operation/operand (result and all four flags), that the control FSM only
   follows its documented state transitions, that the program counter and
   register file honour their reset, load/write and hold rules, and that the
-  timer and UART transmitter respect their interrupt/frame contracts. The
+  DMA engine, timer, watchdog and UART transmitter respect their
+  copy/interrupt/frame contracts. The
   `formal/` directory holds the `.sby` and `_fv.sv` files; the job runs in CI
   too.
 - **Coverage** of the RTL with `make coverage`: Verilator instruments a separate

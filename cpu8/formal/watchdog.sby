@@ -1,0 +1,21 @@
+[options]
+mode bmc
+depth 24
+
+[engines]
+smtbmc z3
+
+[script]
+read_verilog -formal rtl/watchdog.v watchdog_fv.sv
+hierarchy -top watchdog_fv
+proc
+flatten
+# Yosys cannot reference signals inside a submodule, so after flattening the
+# watchdog counter is wired to the observation port used by the assertions.
+cd watchdog_fv
+connect -set remaining_obs dut.remaining
+prep -top watchdog_fv
+
+[files]
+rtl/watchdog.v ../rtl/watchdog.v
+watchdog_fv.sv watchdog_fv.sv
