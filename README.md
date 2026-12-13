@@ -200,9 +200,9 @@ The project relies on several layers of checking, all runnable locally:
   `build/verilator-cov/`. The target fails if line coverage drops below 95 %
   or the BRDA toggle/branch coverage below 95.5 %
   (`tools/coverage_report.py`); the demo suite currently reaches 99.6 % (700/703
-  lines), 96.2 % of the BRDA points and 100 % of the FSM arcs, with the structurally unreachable
-  decoder defaults and reserved flag bits marked by justified `coverage_off`
-  pragmas.
+  lines), 96.2 % of the BRDA points and 100 % of the FSM arcs, with the
+  structurally unreachable decoder defaults and reserved flag bits marked by
+  justified `coverage_off` pragmas.
 - **FPGA synthesis** (`make fpga`): yosys, `nextpnr-ice40` and `icepack` build a
   bitstream for the iCEstick (iCE40HX1K). `make fpga-check` — and a dedicated CI
   job — fails if the design outgrows the area budget or misses the 16 MHz timing
