@@ -3,7 +3,7 @@
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Changes are grouped under *Unreleased* until a tag is cut.
 
-## [Unreleased]
+## [1.7.0] - 2026-12-13
 
 ### Added
 

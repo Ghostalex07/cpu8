@@ -17,7 +17,8 @@ instruction profiler, the reusable assembly library (`mem.inc`, `uart_tx.inc`,
 `uart_rx.inc`), assembler symbol tables and the console/tooling guides. It
 kept the same bitstreams as `v1.4.0` because those were host-side changes;
 `v1.6.0` adds the `DJNZ` counted-loop instruction, so the FPGA design and its
-bitstreams change.
+bitstreams change; `v1.7.0` adds the local web IDE (`make ide`), a host-side
+tool that keeps the same bitstreams as `v1.6.0`.
 
 ## Assets
 
@@ -108,15 +109,15 @@ fails even if it still fits and meets timing.
 5. Commit and push `main`.
 6. Create an **annotated** tag and push it:
    ```bash
-   git tag -a v1.6.0 -m "cpu8 v1.6.0: DJNZ counted loops"
+   git tag -a v1.7.0 -m "cpu8 v1.7.0: local web IDE"
    git push origin main
-   git push origin v1.6.0
+   git push origin v1.7.0
    ```
 7. Create the GitHub release with the assets:
    ```bash
-   gh release create v1.6.0 \
-     --title "cpu8 v1.6.0" \
-     --notes-file /tmp/cpu8-v1.6.0-notes.md \
+   gh release create v1.7.0 \
+     --title "cpu8 v1.7.0" \
+     --notes-file /tmp/cpu8-v1.7.0-notes.md \
      cpu8/build/top.bin \
      cpu8/build/top.bin.sha256 \
      cpu8/build/top_pmod.bin \
