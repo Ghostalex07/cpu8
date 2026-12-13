@@ -204,6 +204,11 @@ bench:
 profile:
 	$(PYTHON) $(TOOLS_DIR)/profile.py $(ARGS)
 
+## --- Invariant fuzzer for the reference simulator ---
+## `make fuzz ARGS="--cases 500 --seed 7"`
+fuzz:
+	$(PYTHON) $(TOOLS_DIR)/fuzziss.py $(ARGS)
+
 ## --- Local web IDE: assemble, step and inspect programs in the browser ---
 ide:
 	$(PYTHON) $(TOOLS_DIR)/ide.py $(ARGS)
@@ -451,7 +456,7 @@ formal: dirs
 clean:
 	rm -rf $(BUILD) $(FORMAL_DIR)/*/ $(FPGA_DIR)/program.hex
 
-.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug console bench profile ide link dist \
+.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug console bench profile ide link fuzz dist \
 	pytools lint docs docs-check difftest difftest-long regress regress-update verilator \
 	coverage vlint vlint-top fmt fmt-check fpga fpga-check fpga-repro release-assets formal clean help check
 
@@ -481,6 +486,7 @@ help:
 	@echo "make console [ARGS=...] [PORT=...] (serial monitor/loader; default: monitor)"
 	@echo "make bench                         (cycle cost and CPI of the halting demos)"
 	@echo "make profile [ARGS=...]            (hottest program counters and cycles)"
+	@echo "make fuzz [ARGS=...]               (invariant fuzzing of the ISS)"
 	@echo "make ide [ARGS='--port 9000']      (local web IDE at http://127.0.0.1:8000)"
 	@echo "make link ARGS='a.asm b.asm -o app.hex' (source-level linker)"
 	@echo "make dist                          (source tarball + SHA-256 of HEAD)"

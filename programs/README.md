@@ -2,7 +2,19 @@
 
 Each `.asm` program is assembled to `.hex` and simulated with `cpu_tb.v`, except `pmod.asm` (an endless hardware demo tested by `tb/top_pmod_tb.v`). If a `.ref` file exists, the testbench compares the whole sequence of bytes written to `OUT`, in order, with the contents of that file, and also checks that the number of outputs is the expected one.
 
-Reusable assembly routines live in `lib/`: `mem.inc` (`memcpy`/`memset`), `uart_tx.inc` (`uart_putchar`) and `uart_rx.inc` (`uart_getchar`). Include them with `.include "lib/<name>.inc"`; the assembler resolves the path relative to the including file.
+Reusable assembly routines live in `lib/`:
+
+| File | Contents |
+|---|---|
+| `mem.inc` | `memcpy`, `memset` |
+| `string.inc` | `strlen`, `strcpy`, `strcmp` |
+| `uart_tx.inc` | `uart_putchar` (waits for `tx_busy`) |
+| `uart_rx.inc` | `uart_getchar` (waits for `rx_ready`) |
+| `stdio.inc` | `puts`, `puthex`, `putcrlf` over the UART |
+| `console0.inc` | `puts0`, `puthex0`, `putcrlf0` over output port 0 (halt-based demos) |
+
+Include them with `.include "lib/<name>.inc"`; the assembler resolves the path
+relative to the including file.
 
 ## How to run a program
 
@@ -33,6 +45,7 @@ make wave PROG=programs/countdown  # Opens GTKWave
 | `monitor.asm` | iCEstick serial monitor and loader | Prints a banner, loads images with `L`, reads memory with `R`, jumps with `G`, answers `H` with a help line and echoes unknown bytes. Endless loop; covered by `tb/top_monitor_tb.v` and buildable with `make fpga FPGA_PROG=monitor`. |
 | `libtest.asm` | Memory helpers from `lib/mem.inc` | Fills a block with `memset`, copies it with `memcpy` and prints the copy; halt-based, compared by `make progtests`. |
 | `hello.asm` | Serial hello world for the loader | Assembled at `0x00B0`, prints `Hello from cpu8!` via `lib/uart_tx.inc`; load it with the monitor (`load --origin 0xB0 --verify`) and run it with `G`. |
+| `strtest.asm` | String library smoke test | Prints a message and its length (`0D`) to port 0 using `lib/string.inc` and `lib/console0.inc`; halt-based, compared by `make progtests`. |
 | `multiply.asm` | Multiplication by repeated addition | Algorithm with loops and an accumulator. |
 | `muldiv.asm` | Hardware `MUL`/`DIV` (Phase 9) | Multiplication, overflow (`C=1`), division and division by zero (`C=1`). |
 | `inout.asm` | `IN` input and port output `OUT n, rd` (Phase 9) | Reads the input port and writes to ports 0/1/2. |

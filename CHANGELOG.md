@@ -3,6 +3,28 @@
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Changes are grouped under *Unreleased* until a tag is cut.
 
+## [1.9.0] - 2026-12-13
+
+### Added
+
+- **IDE 3.0**: conditional breakpoints, register/memory watchpoints with a
+  change log, a clickable source panel, a simulated UART terminal, session
+  save/load and a memory editor. The API gains `/api/watch` and `/api/input`;
+  `/api/breakpoint` accepts a condition.
+- **Linker interfaces**: modules can declare `.global`/`.extern` symbols; the
+  linker rejects missing or duplicate exports before assembly while preserving
+  the legacy "all labels are global" mode when no directive is used.
+- **Runtime library**: `programs/lib/string.inc` (`strlen`, `strcpy`,
+  `strcmp`), `programs/lib/stdio.inc` (`puts`, `puthex`, `putcrlf` over the
+  UART) and `programs/lib/console0.inc` (the same helpers on output port 0),
+  plus the `strtest.asm` regression demo.
+- **Invariant fuzzing**: `make fuzz` generates random `HLT`-terminated programs
+  and checks ISS determinism, register/memory ranges, boolean flags and valid
+  output bytes/ports.
+- **Documentation index**: `docs/README.md` maps the documentation set; the
+  README gains a table of contents, an architecture diagram, a 30-second tour,
+  and tooling/documentation tables.
+
 ## [1.8.0] - 2026-12-13
 
 ### Added

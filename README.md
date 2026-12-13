@@ -13,6 +13,23 @@ RTL-vs-model *fuzzing*).
 It fits on a small FPGA (synthesis proven for the **iCEstick / iCE40HX1K**) and
 can run entirely **without hardware**, using `iverilog` and/or `verilator`.
 
+> **New here?** Jump to the [30-second tour](#30-second-tour), open the
+> [web IDE](docs/IDE.md), or follow the [end-to-end tutorial](docs/TUTORIAL.md).
+
+## Contents
+
+- [Features](#features)
+- [Architecture at a glance](#architecture-at-a-glance)
+- [30-second tour](#30-second-tour)
+- [Quick start](#quick-start)
+- [Repository layout](#repository-layout)
+- [Instruction set](#the-instruction-set)
+- [Tooling](#tooling)
+- [Documentation](#documentation)
+- [Verification](#verification)
+- [Releases](#releases)
+- [License](#license)
+
 ---
 
 ## Features
@@ -45,6 +62,48 @@ can run entirely **without hardware**, using `iverilog` and/or `verilator`.
   golden reference (`.ref`), byte/trace hash regression, assemble→disassemble→
   assemble *round-trip*, and **differential fuzzing** that compares the RTL
   against a reference model **after every instruction**.
+
+---
+
+## Architecture at a glance
+
+```text
+                     +-------------------------------+
+                     |  256-byte unified memory      |
+                     |  (program + data, 8-bit bus)  |
+                     +---------------+---------------+
+                                     |
+      +------------------------------+------------------------------+
+      |                         CPU8 datapath                       |
+      |  PC · IR · operand · SP · A B C D · flags Z C N V I          |
+      |  9-bit ALU (ADD/SUB/CMP/shifts)  ·  9-state control FSM       |
+      +------------------------------+------------------------------+
+                                     |
+      +------------------------------+------------------------------+
+      |                     I/O ports 0..3                          |
+      |  0 LEDs/Pmod · 1 UART · 2 timer · 3 watchdog/console        |
+      +-------------------------------------------------------------+
+```
+
+The CPU is deliberately small enough to read in one sitting: a single memory,
+four general registers, a compact FSM and an ALU built around one adder. The
+same instruction set runs on the RTL, the Python ISS and the FPGA build.
+
+---
+
+## 30-second tour
+
+```bash
+cd cpu8
+make test                       # assemble + simulate every demo
+make ide                        # http://127.0.0.1:8000
+make debug PROG=programs/djnztest
+make console ARGS="load programs/hello.hex --origin 0xB0 --verify"
+make bench                      # instructions, cycles and CPI
+```
+
+No FPGA is required. `make check` is the full local gate; `make fpga-check`
+proves the design still fits and closes timing.
 
 ---
 
@@ -88,6 +147,7 @@ make fmt-check   # check Verilog formatting with Verible 0.0.4071.0
 make fmt         # format the Verilog sources with Verible (opt-in)
 make difftest    # differential RTL-vs-model fuzzing (COUNT=150 in CI)
 make difftest-long  # long fuzz, COUNT=10000 SEED=... (CI nightly/manual)
+make fuzz        # invariant fuzzing of the reference simulator
 make regress     # byte + trace regression + round-trip fuzzing
 make check       # the CI test job only (fmt, formal, FPGA and coverage are separate)
 
@@ -136,16 +196,24 @@ make debug PROG=programs/countdown  # interactive debugger: step/breakpoints/wat
     │   ├── *_tb.v          # module testbenches
     │   └── verilator/      # C++ co-simulation
     ├── asm/
-    │   ├── assembler.py    # 2-pass assembler
+    │   ├── assembler.py    # 2-pass assembler (+ macros, includes, symbols)
     │   └── isa_table.py    # single (machine-readable) source of truth for the ISA
     ├── programs/           # .asm demos (+ generated .hex and .ref)
+    │   └── lib/            # reusable assembly: memory, strings, UART, console
+    ├── examples/
+    │   └── multifile/      # multi-module program linked with tools/link.py
     ├── tools/
     │   ├── disasm.py       # disassembler
     │   ├── debugger.py     # interactive debugger (step/breakpoints/watch)
     │   ├── iss.py          # Python reference model (ISS)
     │   ├── difftest.py     # differential RTL-vs-ISS fuzzing
+    │   ├── fuzziss.py      # invariant fuzzer for the ISS
     │   ├── regress.py      # golden regression
-    │   ├── fuzz.py         # random program generator
+    │   ├── link.py         # source-level multi-file linker
+    │   ├── bench.py        # cycle/CPI benchmark
+    │   ├── profile.py      # hot-PC profiler
+    │   ├── console.py      # serial monitor/loader host console
+    │   ├── ide.py          # local web IDE (stdlib HTTP server)
     │   ├── gen_docs.py     # generates docs/OPCODES.md from isa_table.py
     │   └── golden/         # golden references (bytes and traces)
     ├── formal/            # SymbiYosys properties and scripts
@@ -153,7 +221,7 @@ make debug PROG=programs/countdown  # interactive debugger: step/breakpoints/wat
     │   ├── ISA.md          # instruction set specification
     │   └── OPCODES.md      # opcode table (generated)
     └── fpga/               # iCEstick synthesis flow
-        ├── top.v           # board top level (POR, Pmod sync, LEDs)
+        ├── top.v           # board top: CPU, UART, timer, watchdog
         ├── icestick.pcf    # pin constraints
         └── top.bin.sha256  # golden hash of the released countdown bitstream
 ```
@@ -187,6 +255,42 @@ The ISA includes:
 
 ---
 
+## Tooling
+
+Everything is pure Python (standard library) except the optional Verilog tools:
+
+| Tool | Command | What it does |
+|---|---|---|
+| Web IDE | `make ide` | Edit/assemble, breakpoints (conditional), watchpoints, step/step-over, cycles, call stack, memory editor, UART terminal |
+| Debugger | `make debug PROG=...` | Terminal step/breakpoints/watchpoints with labels and disassembly |
+| Linker | `make link ARGS='a.asm b.asm -o app.hex'` | Joins modules, resolves `.global`/`.extern`, writes a symbol map |
+| Console | `make console` | Talks to the serial monitor: `load --verify`, `verify`, `peek`, `dump`, `run` |
+| Benchmark | `make bench` | Instructions, cycles and CPI of every halting demo |
+| Profiler | `make profile` | Hottest PCs and their share of cycles |
+| Fuzzer | `make fuzz` | Deterministic invariant fuzzing of the reference model |
+
+The assembly library in `cpu8/programs/lib/` provides `memcpy`/`memset`,
+string helpers, UART helpers and a port-0 console for halt-based demos.
+
+---
+
+## Documentation
+
+| Guide | Contents |
+|---|---|
+| [Tutorial](docs/TUTORIAL.md) | Zero to a running program, IDE and FPGA |
+| [ISA](cpu8/docs/ISA.md) | Every instruction, flag and timing |
+| [Opcodes](cpu8/docs/OPCODES.md) | Generated opcode table |
+| [Architecture](docs/ARCHITECTURE.md) | Datapath, FSM, RAM and peripherals |
+| [Web IDE](docs/IDE.md) | IDE features and HTTP API |
+| [Console](docs/CONSOLE.md) | Serial protocol and loader |
+| [Tooling](docs/TOOLING.md) | Bench, profile, linker, symbols |
+| [FPGA](docs/FPGA.md) | Pinout, timing, flashing and Pmod |
+| [Packaging](docs/PACKAGING.md) | Reproducible assets and source tarballs |
+| [Contributing](CONTRIBUTING.md) | Style, tests and review checklist |
+
+---
+
 ## Verification
 
 The project relies on several layers of checking, all runnable locally:
@@ -204,7 +308,8 @@ The project relies on several layers of checking, all runnable locally:
   follows its documented state transitions, that the program counter and
   register file honour their reset, load/write and hold rules, and that the
   DMA engine, timer, watchdog and UART transmitter respect their
-  copy/interrupt/frame contracts. The
+  copy/interrupt/frame contracts, and that the timer/watchdog shared
+  millisecond tick keeps the watchdog counting while the timer is rearmed. The
   `formal/` directory holds the `.sby` and `_fv.sv` files; the job runs in CI
   too.
 - **Coverage** of the RTL with `make coverage`: Verilator instruments a separate
@@ -212,8 +317,8 @@ The project relies on several layers of checking, all runnable locally:
   annotated report (line, toggle, branch and FSM-state coverage) under
   `build/verilator-cov/`. The target fails if line coverage drops below 95 %
   or the BRDA toggle/branch coverage below 95.5 %
-  (`tools/coverage_report.py`); the demo suite currently reaches 99.6 % (700/703
-  lines), 96.2 % of the BRDA points and 100 % of the FSM arcs, with the
+  (`tools/coverage_report.py`); the demo suite currently reaches 99.6 % (713/716
+  lines), 96.3 % of the BRDA points and 100 % of the FSM arcs, with the
   structurally unreachable decoder defaults and reserved flag bits marked by
   justified `coverage_off` pragmas.
 - **FPGA synthesis** (`make fpga`): yosys, `nextpnr-ice40` and `icepack` build a
@@ -248,6 +353,10 @@ The project relies on several layers of checking, all runnable locally:
 - **Golden regression** (`make regress`): hash of the assembled bytes, reference
   traces and assemble→disassemble→assemble *round-trip* of hundreds of random
   programs.
+- **Invariant fuzzing** (`make fuzz`): random programs run twice against the ISS
+  with a deterministic input model; the fuzzer checks determinism, register /
+  flag / memory ranges and halted-state stability. `make difftest` remains the
+  RTL-vs-model check.
 - **Linters**: `make vlint` (Verilator `-Wall` over the RTL) and `make lint` (ruff
   over the Python code).
 - **Formatting**: `make fmt-check` lists the Verilog files that would change
@@ -260,7 +369,8 @@ The project relies on several layers of checking, all runnable locally:
 All of it runs in **GitHub Actions** on every push and *pull request*
 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): the `test` job runs
 the test suite (`make check`), `fmt` enforces the Verilog formatting, `formal`
-proves the ALU, FSM, PC and register file with SymbiYosys, `fpga` synthesizes
+proves the ALU, FSM, PC, register file, DMA, timer, watchdog and UART TX with
+SymbiYosys, `fpga` synthesizes
 the design, enforces the area/timing budget, verifies the bitstream SHA-256
 against the committed golden hash and publishes the `fpga-bitstream` artifact
 (30 days), and `coverage` enforces the line and BRDA budgets and publishes the

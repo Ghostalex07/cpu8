@@ -59,6 +59,42 @@ relative to the module file); duplicate labels are an error. This is a
 source-level linker, not a relocatable object format. A complete example lives
 in `cpu8/examples/multifile`.
 
+Modules can declare a small interface. When any `.global`/`.extern` directive is
+present the linker checks it before/after assembly:
+
+```asm
+; main.asm
+.extern add
+        CALL add
+
+; math.asm
+.global add
+add:    ADD A, B
+        RET
+```
+
+- `.extern name` must be exported by exactly one module.
+- `.global name` must be defined by that module and may be exported only once.
+- Both accept comma- or space-separated lists.
+
+Without these directives every label stays global, preserving the original
+behaviour.
+
+## Invariant fuzzing
+
+`make fuzz` generates random `HLT`-terminated programs and checks that the ISS is
+deterministic (same trace and output with the same simulated input), that
+registers/memory stay in range, that flags are boolean and that every OUT byte
+and port is valid:
+
+```bash
+make fuzz
+python3 tools/fuzziss.py --cases 500 --seed 7
+```
+
+It complements `make difftest`: difftest compares RTL and ISS on realistic
+programs, while the fuzzer looks for broken invariants in the ISS itself.
+
 ## Regression and coverage
 
 ```bash

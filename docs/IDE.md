@@ -22,14 +22,21 @@ expose it on a public interface (`--host 0.0.0.0` is possible but your choice).
   the assembler line message.
 - **Step**, **step over** a `CALL`, step ten instructions, or **run** until
   `HLT`/the instruction cap.
-- **Breakpoints** by label, `L_00xx`, `0xNN`, `$NN` or decimal address; running
-  stops *before* executing the instruction at a breakpoint. Breakpoints are
-  listed with a one-click remove.
+- **Breakpoints** by label, `L_00xx`, `0xNN`, `$NN` or decimal address, with an
+  optional condition (`B == 3`, `A != 0`, ...). Running stops *before* executing
+  the instruction. The source panel is clickable: click a line to toggle its
+  breakpoint; the list shows address and condition.
+- **Watchpoints** on a register or memory (`A`, `@0x80`) with a log of every
+  change, including the old and new value.
 - **Inspect** registers A–D, PC, SP, IR, flags Z/C/N/V/I, cycles, CPI, the
   output port, the symbol table, the disassembly, the call stack, the stack
   window and the full 256-byte memory.
+- **UART terminal**: type bytes into the simulated input port and watch the
+  program's port-1 output, so monitor/echo programs run without hardware.
 - **Edit memory** by writing hex bytes at an address (useful for data tables and
   for experimenting with self-modifying code).
+- **Save/load a session** as JSON (source, breakpoints and watchpoints), in
+  addition to opening and saving `.asm` files.
 - **Reset** the simulator without reassembling.
 
 Includes are resolved relative to `cpu8/programs`, so `lib/uart_tx.inc` and
@@ -48,7 +55,9 @@ The page is a thin client over JSON endpoints:
 | `POST` | `/api/step` | `{"steps": 1, "over": false}` | execute up to N instructions |
 | `POST` | `/api/run` | `{"steps": 100000}` | execute until `HLT`, a breakpoint or the cap |
 | `POST` | `/api/reset` | `{}` | reset the current image |
-| `POST` | `/api/breakpoint` | `{"target": "loop", "enabled": true}` | add/remove a breakpoint |
+| `POST` | `/api/breakpoint` | `{"target": "loop", "condition": "B == 3", "enabled": true}` | add/remove a breakpoint |
+| `POST` | `/api/watch` | `{"target": "@0x80", "enabled": true}` | add/remove a watchpoint |
+| `POST` | `/api/input` | `{"text": "H"}` | queue bytes for the simulated UART input |
 | `POST` | `/api/write` | `{"address": 128, "values": [1, 2]}` | patch memory |
 | `POST` | `/api/example` | `{"name": "countdown"}` | load a demo source |
 
@@ -61,10 +70,12 @@ Assembly and validation failures return HTTP 400 with
 `TrackedDebugger`) behind a lock; `ThreadingHTTPServer` serves the page and the
 API. `TrackedDebugger` subclasses `tools/debugger.Debugger`, so the IDE gets the
 same cycle model as `make bench`, plus a best-effort call stack: `CALL` pushes
-the return address and `RET` pops it.
+the return address and `RET` pops it. Watchpoints reuse the debugger's target
+parser and keep the last 100 changes for the UI.
 
 `tools/test_ide.py` starts the server on an ephemeral port and exercises the
-HTML page, assembling, single-stepping, running to `HLT`, breakpoints, cycles,
+HTML page, assembling, single-stepping, running to `HLT`, conditional
+breakpoints, watchpoints, the UART terminal, source-line addresses, cycles,
 memory writes, step-over, reset and the assembler-error path. The suite is part
 of `make pytools` and therefore of `make check`.
 

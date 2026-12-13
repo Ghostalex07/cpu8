@@ -153,3 +153,59 @@ sub:    LDI A, 2
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_ide_conditional_breakpoint_watchpoints_and_terminal():
+    server, base = _server()
+    try:
+        status, loaded = _post(base, "/api/load", {"source": ide.DEFAULT_SOURCE})
+        assert status == 200
+        first = next(line for line in loaded["source_lines"] if line["address"] is not None)
+        assert first["address"] == 0
+
+        # Conditional breakpoint: stop at loop only when B has counted down to 3.
+        status, state = _post(
+            base,
+            "/api/breakpoint",
+            {"target": "loop", "enabled": True, "condition": "B == 3"},
+        )
+        assert status == 200
+        assert state["breakpoint_list"] == [{"address": 2, "condition": "B == 3"}]
+        status, state = _post(base, "/api/run", {"steps": 1000})
+        assert status == 200
+        assert state["registers"]["PC"] == 2
+        assert state["registers"]["B"] == 3
+
+        # Watchpoints log every value change of a register or memory byte.
+        source = """\
+        LDI A, 0xAB
+        LDI B, 0x80
+        ST A, [B]
+        HLT
+"""
+        status, state = _post(base, "/api/load", {"source": source})
+        assert status == 200
+        status, state = _post(base, "/api/watch", {"target": "@0x80", "enabled": True})
+        assert status == 200
+        status, state = _post(base, "/api/run", {"steps": 1000})
+        assert status == 200
+        assert state["watch_log"][-1]["target"] == "@0x80"
+        assert state["watch_log"][-1]["new"] == 0xAB
+
+        # Simulated UART: queued bytes are visible on port 1.
+        terminal = "        IN 1, A\n        OUT 1, A\n        HLT\n"
+        status, state = _post(base, "/api/load", {"source": terminal})
+        assert status == 200
+        status, state = _post(base, "/api/input", {"text": "Z"})
+        assert status == 200
+        status, state = _post(base, "/api/run", {"steps": 100})
+        assert status == 200
+        assert state["terminal_text"] == "Z"
+        assert state["output"][-1] == {"byte": ord("Z"), "port": 1}
+
+        status, error = _post(base, "/api/watch", {"target": "nope", "enabled": True})
+        assert status == 400
+        assert error["ok"] is False
+    finally:
+        server.shutdown()
+        server.server_close()

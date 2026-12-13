@@ -81,3 +81,45 @@ def test_link_resolves_includes_from_each_module(tmp_path):
     cpu = ISS(data)
     cpu.run(max_steps=100)
     assert cpu.outs == [(9, 0)]
+
+
+def test_link_checks_exported_interfaces(tmp_path):
+    main = _write(
+        tmp_path / "main.asm",
+        ".extern add\n        LDI A, 2\n        CALL add\n        OUT A\n        HLT\n",
+    )
+    helper = _write(
+        tmp_path / "helper.asm",
+        ".global add\nadd:    LDI A, 8\n        RET\n",
+    )
+    data, labels, _listing = link.link([main, helper], base_dir=tmp_path)
+    assert labels["add"] == 6
+    cpu = ISS(data)
+    cpu.run(max_steps=100)
+    assert cpu.outs == [(8, 0)]
+
+
+def test_link_rejects_missing_export(tmp_path):
+    main = _write(
+        tmp_path / "main.asm",
+        ".extern missing\n        CALL missing\n        HLT\n",
+    )
+    helper = _write(tmp_path / "helper.asm", ".global add\nadd: RET\n")
+    try:
+        link.link([main, helper], base_dir=tmp_path)
+    except link.LinkError as exc:
+        assert "missing" in str(exc)
+        assert "not exported" in str(exc)
+    else:  # pragma: no cover
+        raise AssertionError("missing export was accepted")
+
+
+def test_link_rejects_duplicate_exports(tmp_path):
+    first = _write(tmp_path / "a.asm", ".global start\nstart: RET\n")
+    second = _write(tmp_path / "b.asm", ".global start\nstart: RET\n")
+    try:
+        link.link([first, second], base_dir=tmp_path)
+    except link.LinkError as exc:
+        assert "exported by both" in str(exc)
+    else:  # pragma: no cover
+        raise AssertionError("duplicate export was accepted")

@@ -7,6 +7,12 @@ them, so labels are global and cross-module ``CALL``/jumps resolve.  It is a
 source linker, not a relocatable object linker: every module sees the same
 address space and each module's own ``.org``/``.include`` paths still work.
 
+Modules may declare their public interface with ``.global name`` and
+``.extern name`` (comma-separated lists are accepted).  When any module uses
+them, the linker checks that every external symbol is exported by exactly one
+module and that public names are unique.  Without those directives the legacy
+"all labels are global" behaviour is preserved.
+
 Usage::
 
     python3 tools/link.py main.asm helpers.asm -o build/app.hex \
@@ -16,6 +22,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -30,6 +37,43 @@ from asm.assembler import (  # noqa: E402
     formatear_listado,
 )
 
+_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_DIRECTIVE = re.compile(r"^\s*\.(global|extern)\b(.*)$", re.IGNORECASE)
+
+
+class LinkError(ValueError):
+    """A module-interface or layout error found before assembly."""
+
+
+def _names(text: str, source: Path, line: int) -> list[str]:
+    names = [part.strip() for part in text.replace(",", " ").split()]
+    if not names:
+        raise LinkError(f"{source}:{line}: empty .global/.extern directive")
+    for name in names:
+        if not _IDENT.fullmatch(name):
+            raise LinkError(f"{source}:{line}: invalid symbol name '{name}'")
+    return names
+
+
+def _module_text(source: Path) -> tuple[str, list[str], list[str]]:
+    """Returns the module source without interface directives, globals, externs."""
+    try:
+        text = source.read_text(encoding="utf-8-sig")
+    except OSError as exc:
+        raise LinkError(f"cannot read '{source}': {exc}") from exc
+    text = _preprocesar(text, str(source.parent))
+    globals_: list[str] = []
+    externs: list[str] = []
+    kept: list[str] = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        match = _DIRECTIVE.match(line)
+        if match is None:
+            kept.append(line)
+            continue
+        names = _names(match.group(2), source, number)
+        (globals_ if match.group(1).lower() == "global" else externs).extend(names)
+    return "\n".join(kept), globals_, externs
+
 
 def link(
     sources: list[Path], *, base_dir: Path | None = None
@@ -39,16 +83,34 @@ def link(
         raise ValueError("at least one source file is required")
     if base_dir is None:
         base_dir = Path.cwd()
-    chunks = []
+    chunks: list[str] = []
+    exports: dict[str, Path] = {}
+    imports: dict[str, Path] = {}
+    declared = False
     for source in sources:
-        try:
-            text = source.read_text(encoding="utf-8-sig")
-        except OSError as exc:
-            raise ValueError(f"cannot read '{source}': {exc}") from exc
-        # Resolve this module's .include paths relative to the module itself.
-        chunks.append(_preprocesar(text, str(source.parent)))
+        text, globals_, externs = _module_text(source)
+        if globals_ or externs:
+            declared = True
+        for name in globals_:
+            if name in exports:
+                raise LinkError(f"symbol '{name}' is exported by both {exports[name]} and {source}")
+            exports[name] = source
+        for name in externs:
+            if name in imports and imports[name] != source:
+                continue
+            imports.setdefault(name, source)
+        chunks.append(text)
+    if declared:
+        for name, source in imports.items():
+            if name not in exports:
+                raise LinkError(f"{source}: external symbol '{name}' is not exported by any module")
     joined = "\n".join(chunks)
-    return ensamblar(joined, base_dir=str(base_dir))
+    data, labels, listing = ensamblar(joined, base_dir=str(base_dir))
+    if declared:
+        for name, source in exports.items():
+            if name not in labels:
+                raise LinkError(f"{source}: exported symbol '{name}' is not defined")
+    return data, labels, listing
 
 
 def _write_hex(path: Path, data: list[int]) -> None:

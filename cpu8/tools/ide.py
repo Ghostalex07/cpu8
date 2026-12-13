@@ -54,11 +54,30 @@ class TrackedDebugger(Debugger):
 
     def __init__(self, *args, **kwargs) -> None:
         self.call_stack: list[dict] = []
+        self.watch_log: list[dict] = []
         super().__init__(*args, **kwargs)
 
     def reset(self) -> None:
         super().reset()
         self.call_stack = []
+        self.watch_log = []
+
+    def _check_watches(self) -> None:
+        before = dict(self.watches)
+        super()._check_watches()
+        for target, value in self.watches.items():
+            if before.get(target) != value:
+                self.watch_log.append(
+                    {
+                        "target": target,
+                        "old": before.get(target),
+                        "new": value,
+                        "pc": self.iss.PC,
+                        "step": self.retired,
+                    }
+                )
+        if len(self.watch_log) > 100:
+            del self.watch_log[:-100]
 
     def _step_one(self) -> None:
         iss = self.iss
@@ -100,21 +119,42 @@ class Session:
         self.data: list[int] = []
         self.labels: dict[str, int] = {}
         self.listing: list[tuple[int, list[int], str]] = []
+        self.input_queue: bytearray = bytearray()
         self.dbg = TrackedDebugger([], out=lambda _message: None)
         self.load(DEFAULT_SOURCE)
 
     # ---- lifecycle -----------------------------------------------------
+    def _install_input(self) -> None:
+        """Simulated UART for the IDE: port 1 pops bytes, port 3 reports ready."""
+        self.dbg.iss.in_fn = self._in_fn
+
+    def _in_fn(self, port: int) -> int:
+        if port == 1:
+            return self.input_queue.pop(0) if self.input_queue else 0
+        if port == 3:
+            # bit0 rx_ready, bit1 tx_busy, bit2 overrun, bit3 rx_busy
+            return (0x01 | 0x08) if self.input_queue else 0
+        return (0x10 + port) & 0xFF
+
     def load(self, source: str) -> dict:
         data, labels, listing = ensamblar(source, base_dir=str(PROGRAMS))
         self.source = source
         self.data = list(data)
         self.labels = dict(labels)
         self.listing = listing
+        self.input_queue.clear()
         self.dbg = TrackedDebugger(self.data, self.labels, out=lambda _m: None)
+        self._install_input()
         return self.state()
 
     def reset(self) -> dict:
         self.dbg.reset()
+        self.input_queue.clear()
+        self._install_input()
+        return self.state()
+
+    def send_input(self, text: str) -> dict:
+        self.input_queue.extend(text.encode("utf-8", "replace"))
         return self.state()
 
     def step(self, count: int, *, over: bool = False) -> dict:
@@ -133,14 +173,30 @@ class Session:
         self.dbg.run(limit)
         return self.state()
 
-    def set_breakpoint(self, target: str, enabled: bool = True) -> dict:
-        address = _parse_address(target, self.labels)
-        if enabled:
-            self.dbg.breakpoints.add(address)
-        else:
+    def set_breakpoint(self, target: str, enabled: bool = True, condition: str = "") -> dict:
+        if not enabled:
+            address = _parse_address(target, self.labels)
             self.dbg.breakpoints.discard(address)
             self.dbg.conditions.pop(address, None)
             self.dbg._condition_nodes.pop(address, None)
+            return self.state()
+        if condition.strip():
+            self.dbg._add_breakpoint([target, "if", condition])
+        else:
+            self.dbg._add_breakpoint([target])
+        return self.state()
+
+    def set_watch(self, target: str, enabled: bool = True) -> dict:
+        target = target.strip()
+        if not target:
+            raise ValueError("missing watch target")
+        if not enabled:
+            self.dbg.watches.pop(target, None)
+            self.dbg.watches.pop(self.dbg._norm_watch(target), None)
+            return self.state()
+        if not self.dbg._valid_target(target):
+            raise ValueError(f"unknown watch target '{target}'")
+        self.dbg.watches[target] = self.dbg._read(target)
         return self.state()
 
     def write_memory(self, address: int, values: list[int]) -> dict:
@@ -158,8 +214,25 @@ class Session:
         dbg = self.dbg
         iss = dbg.iss
         out = list(iss.outs)
-        text = "".join(chr(b) if 32 <= b < 127 else "." for b, _port in out)
+        text = "".join(chr(b) if 32 <= b < 127 or b in (10, 13) else "." for b, _port in out)
+        terminal = "".join(
+            chr(b) if 32 <= b < 127 or b in (10, 13) else "." for b, port in out if port == 1
+        )
         cpi = f"{dbg.cycles / dbg.retired:.2f}" if dbg.retired else None
+        addresses_by_text: dict[str, list[int]] = {}
+        for address, _data, line_text in self.listing:
+            addresses_by_text.setdefault(line_text, []).append(address)
+        source_lines = []
+        for number, line in enumerate(self.source.splitlines(), start=1):
+            key = line.rstrip()
+            candidates = addresses_by_text.get(key)
+            source_lines.append(
+                {
+                    "line": number,
+                    "text": key,
+                    "address": candidates.pop(0) if candidates else None,
+                }
+            )
         return {
             "ok": True,
             "bytes": len(self.data),
@@ -170,6 +243,7 @@ class Session:
                 {"address": address, "bytes": data, "text": text}
                 for address, data, text in self.listing
             ],
+            "source_lines": source_lines,
             "disassembly": desensamblar(self.data) if self.data else [],
             "registers": {
                 "A": iss.regs[0],
@@ -192,12 +266,22 @@ class Session:
             "cycles": dbg.cycles,
             "cpi": cpi,
             "breakpoints": sorted(dbg.breakpoints),
+            "breakpoint_list": [
+                {"address": address, "condition": dbg.conditions.get(address, "")}
+                for address in sorted(dbg.breakpoints)
+            ],
+            "watches": [
+                {"target": target, "value": value} for target, value in dbg.watches.items()
+            ],
+            "watch_log": list(dbg.watch_log),
             "call_stack": list(dbg.call_stack),
             "stack": [
                 iss.mem[(iss.SP + 1 + i) & 0xFF] for i in range(0, min(16, max(0, 0xF0 - iss.SP)))
             ],
             "output": [{"byte": b, "port": port} for b, port in out],
             "output_text": text,
+            "terminal_text": terminal,
+            "pending_input": len(self.input_queue),
             "memory": list(iss.mem),
         }
 
@@ -258,9 +342,20 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(
                         200,
                         SESSION.set_breakpoint(
+                            str(body.get("target", "")),
+                            bool(body.get("enabled", True)),
+                            str(body.get("condition", "")),
+                        ),
+                    )
+                elif self.path == "/api/watch":
+                    self._json(
+                        200,
+                        SESSION.set_watch(
                             str(body.get("target", "")), bool(body.get("enabled", True))
                         ),
                     )
+                elif self.path == "/api/input":
+                    self._json(200, SESSION.send_input(str(body.get("text", ""))))
                 elif self.path == "/api/write":
                     raw = body.get("values", [body.get("value", 0)])
                     if not isinstance(raw, list):
@@ -321,11 +416,18 @@ INDEX_HTML = """<!doctype html>
   .grid b { color:var(--dim); font-weight:normal; }
   .ok { color:var(--ok); } .bad { color:var(--bad); }
   .bp { color:var(--accent); cursor:pointer; }
+  .listing { max-height:240px; overflow:auto; background:#0d1117; border-radius:6px;
+             padding:6px; }
+  .listing div { white-space:pre; cursor:pointer; padding:0 4px; border-radius:3px; }
+  .listing div:hover { background:#243247; }
+  .listing div.cur { background:#1f4a63; color:var(--accent); }
+  #terminal { background:#0d1117; min-height:90px; max-height:220px; overflow:auto;
+              white-space:pre-wrap; padding:8px; border-radius:6px; }
   h2 { font-size:13px; color:var(--accent); margin:6px 0; }
 </style>
 </head>
 <body>
-<header><h1>cpu8 web IDE</h1><span>assemble · breakpoints · step · cycles · inspect</span></header>
+<header><h1>cpu8 web IDE</h1><span>assemble · breakpoints · watchpoints · cycles · UART terminal</span></header>
 <main>
   <section>
     <h2>Assembly</h2>
@@ -340,19 +442,35 @@ INDEX_HTML = """<!doctype html>
       <button onclick="step(10)">Step ×10</button>
       <button onclick="run()">Run</button>
       <button onclick="reset()">Reset</button>
+    </div>
+    <div class="row">
       <button onclick="saveAsm()">Save .asm</button>
       <label><button onclick="document.getElementById('file').click()">Open .asm</button></label>
       <input id="file" type="file" accept=".asm,.s,.txt" style="display:none"
              onchange="openAsm(this)">
+      <button onclick="saveSession()">Save session</button>
+      <label><button onclick="document.getElementById('sessionFile').click()">Load session</button></label>
+      <input id="sessionFile" type="file" accept=".json" style="display:none"
+             onchange="openSession(this)">
     </div>
     <div id="status">ready</div>
     <div class="row">
       <input id="bp" class="small" placeholder="bp / label">
+      <input id="bpCond" placeholder="if A == 5 (optional)">
       <button onclick="addBreakpoint()">Add breakpoint</button>
       <button onclick="clearBreakpoints()">Clear</button>
     </div>
     <h2>Breakpoints</h2>
     <pre id="breakpoints"></pre>
+    <h2>Watches</h2>
+    <div class="row">
+      <input id="watch" class="small" placeholder="A / @0x80">
+      <button onclick="addWatch()">Add watch</button>
+    </div>
+    <pre id="watches"></pre>
+    <pre id="watchLog"></pre>
+    <h2>Source / listing</h2>
+    <div id="listing" class="listing"></div>
     <h2>Disassembly</h2>
     <pre id="disasm"></pre>
   </section>
@@ -361,7 +479,14 @@ INDEX_HTML = """<!doctype html>
     <pre id="state"></pre>
     <h2>Call stack</h2>
     <pre id="stack"></pre>
-    <h2>Output</h2>
+    <h2>UART terminal <span id="pending"></span></h2>
+    <pre id="terminal"></pre>
+    <div class="row">
+      <input id="termInput" placeholder="type and press Enter" style="flex:1"
+             onkeydown="if(event.key==='Enter') sendInput()">
+      <button onclick="sendInput()">Send</button>
+    </div>
+    <h2>Output (raw)</h2>
     <pre id="output"></pre>
     <h2>Memory</h2>
     <pre id="memory"></pre>
@@ -381,7 +506,13 @@ const memoryEl = document.getElementById('memory');
 const stackEl = document.getElementById('stack');
 const disasmEl = document.getElementById('disasm');
 const bpEl = document.getElementById('breakpoints');
+const watchEl = document.getElementById('watches');
+const watchLogEl = document.getElementById('watchLog');
+const listingEl = document.getElementById('listing');
+const terminalEl = document.getElementById('terminal');
+const pendingEl = document.getElementById('pending');
 let breakpoints = [];
+let watches = [];
 
 async function api(path, body) {
   const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'},
@@ -409,6 +540,9 @@ function render(s) {
       (s.halted ? 'yes' : 'no') + '</span></div>';
   outputEl.textContent = s.output_text + '\\n\\n' +
     s.output.map(o => hex(o.byte) + '→' + o.port).join(' ');
+  terminalEl.textContent = s.terminal_text || '';
+  terminalEl.scrollTop = terminalEl.scrollHeight;
+  pendingEl.textContent = s.pending_input ? '(' + s.pending_input + ' pending)' : '';
   let lines = [];
   for (let i = 0; i < 256; i += 16) {
     lines.push(hex(i) + ': ' + s.memory.slice(i, i + 16).map(hex).join(' '));
@@ -419,19 +553,60 @@ function render(s) {
                             ' (return ' + hex(f.return) + ')').join('\\n')
     : '(empty)';
   disasmEl.textContent = s.disassembly.join('\\n');
-  breakpoints = s.breakpoints || [];
+
+  breakpoints = s.breakpoint_list || [];
   bpEl.innerHTML = breakpoints.length
-    ? breakpoints.map(a => '<span class="bp" onclick="removeBreakpoint(' + a + ')">' +
-                           hex(a) + ' ×</span>').join('  ')
+    ? breakpoints.map(b => '<span class="bp" onclick="removeBreakpoint(' + b.address +
+        ')">' + hex(b.address) + (b.condition ? ' if ' + b.condition : '') +
+        ' ×</span>').join('  ')
     : '(none)';
+
+  watches = s.watches || [];
+  watchEl.innerHTML = watches.length
+    ? watches.map(w => '<span class="bp" onclick="removeWatch(\\'' + w.target +
+        '\\')">' + w.target + ' = ' + hex(w.value) + ' ×</span>').join('  ')
+    : '(none)';
+  watchLogEl.textContent = (s.watch_log || []).slice(-8).map(w =>
+    'step ' + w.step + ' PC=' + hex(w.pc) + ' ' + w.target + ': ' +
+    (w.old === null ? '?' : hex(w.old)) + ' -> ' + hex(w.new)).join('\\n');
+
+  listingEl.innerHTML = '';
+  for (const line of s.source_lines || []) {
+    const div = document.createElement('div');
+    const mark = line.address === null ? '    ' : hex(line.address);
+    div.textContent = String(line.line).padStart(3, ' ') + '  ' + mark + '  ' + line.text;
+    if (line.address !== null) {
+      if (line.address === s.registers.PC) div.className = 'cur';
+      div.onclick = () => setBreakpointAt(line.address);
+    }
+    listingEl.appendChild(div);
+  }
+
   statusEl.innerHTML = '<span class="ok">' + s.bytes + ' bytes</span>' +
       (Object.keys(s.labels).length ? ' · ' +
         Object.entries(s.labels).map(([k, v]) => k + '=' + hex(v)).join(', ') : '');
 }
 
+async function restore(s) {
+  for (const b of breakpoints) {
+    try {
+      s = await api('/api/breakpoint',
+                    {target: '0x' + hex(b.address), enabled: true,
+                     condition: b.condition || ''});
+    } catch (e) { /* the label may no longer exist */ }
+  }
+  for (const w of watches) {
+    try { s = await api('/api/watch', {target: w.target, enabled: true}); }
+    catch (e) { /* ignore stale watches */ }
+  }
+  return s;
+}
+
 async function load() {
-  try { render(await api('/api/load', {source: source.value})); }
-  catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
+  try {
+    const s = await restore(await api('/api/load', {source: source.value}));
+    render(s);
+  } catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
 }
 async function step(n) {
   try { render(await api('/api/step', {steps: n, over: false})); }
@@ -449,18 +624,44 @@ async function reset() {
   try { render(await api('/api/reset', {})); }
   catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
 }
-async function addBreakpoint() {
+async function addBreakpoint(condition) {
   const target = document.getElementById('bp').value.trim();
   if (!target) return;
-  try { render(await api('/api/breakpoint', {target: target, enabled: true})); }
-  catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
+  const cond = condition === undefined ? document.getElementById('bpCond').value.trim() : condition;
+  try {
+    render(await api('/api/breakpoint', {target: target, enabled: true, condition: cond}));
+  } catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
+}
+async function setBreakpointAt(address) {
+  try {
+    render(await api('/api/breakpoint',
+                     {target: '0x' + hex(address), enabled: true, condition: ''}));
+  } catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
 }
 async function removeBreakpoint(address) {
   try { render(await api('/api/breakpoint', {target: '0x' + hex(address), enabled: false})); }
   catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
 }
 async function clearBreakpoints() {
-  for (const address of breakpoints.slice()) await removeBreakpoint(address);
+  for (const b of breakpoints.slice()) await removeBreakpoint(b.address);
+}
+async function addWatch() {
+  const target = document.getElementById('watch').value.trim();
+  if (!target) return;
+  try { render(await api('/api/watch', {target: target, enabled: true})); }
+  catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
+}
+async function removeWatch(target) {
+  try { render(await api('/api/watch', {target: target, enabled: false})); }
+  catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
+}
+async function sendInput() {
+  const input = document.getElementById('termInput');
+  const text = input.value;
+  if (!text) return;
+  input.value = '';
+  try { render(await api('/api/input', {text: text + '\\n'})); }
+  catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
 }
 async function writeMemory() {
   const address = document.getElementById('memAddr').value.trim();
@@ -473,7 +674,7 @@ async function writeMemory() {
 async function loadExample(name) {
   if (!name) return;
   try {
-    const s = await api('/api/example', {name: name});
+    const s = await restore(await api('/api/example', {name: name}));
     source.value = s.source;
     render(s);
   } catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
@@ -491,6 +692,26 @@ async function openAsm(input) {
   if (!file) return;
   source.value = await file.text();
   input.value = '';
+}
+function saveSession() {
+  const blob = new Blob([JSON.stringify(
+    {source: source.value, breakpoints: breakpoints, watches: watches}, null, 2)],
+    {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'cpu8-session.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+async function openSession(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const session = JSON.parse(await file.text());
+  source.value = session.source || '';
+  breakpoints = session.breakpoints || [];
+  watches = session.watches || [];
+  input.value = '';
+  await load();
 }
 
 fetch('/api/state').then(r => r.json()).then(s => {
