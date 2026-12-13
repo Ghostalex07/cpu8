@@ -140,6 +140,7 @@ make profile     # hottest program counters of the halting demos
 make ide         # local web IDE (assemble, breakpoints, step, inspect) at 127.0.0.1:8000
 make link ARGS='a.asm b.asm -o app.hex'  # source-level multi-file linker
 make dist        # source tarball + SHA-256 of HEAD
+make verify      # check + coverage + formal + FPGA reproduction
 make fpga-repro  # fpga-check + verify the committed bitstream SHA-256
 make release-assets  # build the release bitstreams and their checksums
 make fpga FPGA_PROG=pmod  # Pmod input demo bitstream (see docs/FPGA.md)
@@ -261,9 +262,10 @@ Everything is pure Python (standard library) except the optional Verilog tools:
 
 | Tool | Command | What it does |
 |---|---|---|
-| Web IDE | `make ide` | Edit/assemble, breakpoints (conditional), watchpoints, step/step-over, cycles, call stack, memory editor, UART terminal |
+| Web IDE | `make ide` | Edit/assemble, breakpoints (conditional), watchpoints, step/step-over, rewind, cycles, call stack, memory editor, UART terminal |
 | Debugger | `make debug PROG=...` | Terminal step/breakpoints/watchpoints with labels and disassembly |
 | Linker | `make link ARGS='a.asm b.asm -o app.hex'` | Joins modules, resolves `.global`/`.extern`, writes a symbol map |
+| Assembler | `make asm FILE=...` | Macros, includes, `.if`/`.rept` and a symbol table |
 | Console | `make console` | Talks to the serial monitor: `load --verify`, `verify`, `peek`, `dump`, `run` |
 | Benchmark | `make bench` | Instructions, cycles and CPI of every halting demo |
 | Profiler | `make profile` | Hottest PCs and their share of cycles |

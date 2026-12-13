@@ -12,8 +12,8 @@ make bench ARGS="primes sort"
 
 Runs the same control-FSM cycle model as `tools/debugger.py` over every demo
 that halts and prints instructions, cycles and CPI. It is deterministic, so it
-is a useful baseline before an ISA or FSM change. The current suite is 4 866
-instructions, 12 869 cycles and CPI 2.64.
+is a useful baseline before an ISA or FSM change. The current suite is 5 280
+instructions, 13 959 cycles and CPI 2.64.
 
 Programs that loop forever (`monitor`, `pmod`, `timer`, `uart_echo`, `hello`)
 are skipped: a benchmark needs a finite instruction stream.
@@ -105,3 +105,26 @@ make fpga-repro  # rebuild and hash-check both bitstreams
 ```
 
 See `docs/ARCHITECTURE.md` for the FSM and `docs/FPGA.md` for the board map.
+
+## Conditional assembly
+
+The assembler accepts `.if`, `.ifdef`, `.ifndef`, `.else` and `.endif`, plus
+`.rept N` / `.endr`. Conditions see constants and labels defined earlier and
+support a literal, `!name`, `name == value` and `name != value`:
+
+```asm
+.equ DEBUG, 0
+.if DEBUG
+        LDI A, 1
+.else
+        LDI A, 2
+.endif
+```
+
+Use `.rept` for small tables or unrolled sequences; labels inside the repeated
+block are emitted once per repetition, so keep them unique or avoid them.
+
+## One-command verification
+
+`make verify` runs the local battery end to end: `make check`, `make coverage`,
+`make formal` and `make fpga-repro`. Use the individual targets while iterating.

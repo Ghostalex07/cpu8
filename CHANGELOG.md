@@ -3,6 +3,26 @@
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Changes are grouped under *Unreleased* until a tag is cut.
 
+## [2.0.0] - 2026-12-13
+
+### Added
+
+- **IDE 4.0**: execution history with one-click rewind, a source/listing
+  mapping with the current line, and assembler diagnostics that carry the
+  failing line number to the browser. The UI also exposes the history depth.
+- **Conditional assembly**: `.if`/`.ifdef`/`.ifndef`/`.else`/`.endif` and
+  `.rept N`/`.endr`, including simple `==`/`!=`/`!` conditions against
+  constants and labels defined earlier. The assembler tests cover nested
+  blocks, comparison and repetition.
+- **Math runtime**: `programs/lib/math.inc` with `mul8`, `div8` and `delay`,
+  plus `putdec0`/`puthex16_0` in `console0.inc` and the `mathtest.asm`
+  regression demo (7×6 = 002A, 100÷7 = 0E remainder 02).
+- **`make verify`**: one command for the full local battery
+  (`check` + `coverage` + `formal` + `fpga-repro`).
+- **Project site and container**: a dependency-free landing page in
+  `docs/site/`, a `make site` preview target, and `Dockerfile.dev` with the same
+  Python/FPGA/formal tool pins as CI.
+
 ## [1.9.0] - 2026-12-13
 
 ### Added

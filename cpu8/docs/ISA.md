@@ -372,6 +372,9 @@ make sim  PROG=programs/demo                          # assemble and simulate
 | `.nostack`         | Declares that the program never uses the stack, allowing the image to extend into the stack area. |
 | `.include "file"`  | Textually includes another source file (resolved relative to the including file). |
 | `.macro NAME p1,..`| Defines a reusable block; invoke as `NAME arg,...`. Parameters are substituted with `\\p` inside the body (quoted strings are protected). End with `.endmacro` (or `.endm`). |
+| `.if expr` / `.ifdef NAME` / `.ifndef NAME` | Conditionally assembles the following block. `expr` accepts a literal, a constant/label defined earlier, `!name`, or `name == value` / `name != value`. |
+| `.else` / `.endif` | Alternative branch and end of a conditional block. Conditionals may be nested. |
+| `.rept N` / `.endr` | Repeats the enclosed lines `N` times (`0..255`); useful for unrolled tables and tests. |
 
 Expressions are one or more *terms* joined by `+`/`-`; a term is a number, a
 label or a constant (for example `[base+3]` or `LEDS+1`). Every use in an 8-bit

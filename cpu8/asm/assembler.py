@@ -979,6 +979,127 @@ def _preprocesar(texto_fuente: str, base_dir: str | None = None) -> str:
     return _expandir(texto_fuente, base_dir, 0)
 
 
+def _evaluar_condicion(expr: str, constantes: dict[str, int], num_linea: int) -> bool:
+    """Evaluates the small expression language of ``.if``/``.ifdef``.
+
+    Accepted forms: ``0``/``1``/``0xNN``, a name defined earlier by ``.equ`` or
+    as a label, ``!name``, and ``name == value`` / ``name != value``.  This is
+    deliberately tiny: conditional assembly should stay predictable.
+    """
+    expr = expr.strip()
+    if not expr:
+        raise AssemblerError(num_linea, "empty .if condition")
+    for operator, expected in (("==", True), ("!=", False)):
+        if operator in expr:
+            left, right = (part.strip() for part in expr.split(operator, 1))
+            if left not in constantes:
+                raise AssemblerError(num_linea, f"undefined constant '{left}'")
+            try:
+                value = int(right, 0)
+            except ValueError as exc:
+                raise AssemblerError(num_linea, f"invalid .if value '{right}'") from exc
+            return (constantes[left] == value) is expected
+    negate = expr.startswith("!")
+    name = expr[1:].strip() if negate else expr
+    if name in constantes:
+        result = bool(constantes[name])
+    else:
+        try:
+            result = bool(int(name, 0))
+        except ValueError as exc:
+            raise AssemblerError(num_linea, f"undefined constant '{name}'") from exc
+    return not result if negate else result
+
+
+def _condicionales(texto: str) -> str:
+    """Applies ``.if``/``.ifdef``/``.ifndef``/``.else``/``.endif``/``.rept``.
+
+    Runs after includes and macros have been expanded and before the assembler
+    passes, so directives never reach the instruction parser.  ``.equ`` values
+    and label names seen so far are available to ``.if``/``.ifdef``.
+    """
+    lines = texto.splitlines()
+    output: list[str] = []
+    stack: list[dict[str, bool]] = []
+    constantes: dict[str, int] = {}
+
+    def active() -> bool:
+        return all(frame["active"] for frame in stack)
+
+    def process(chunk: list[str], start_line: int) -> None:
+        index = 0
+        while index < len(chunk):
+            line = chunk[index]
+            number = start_line + index
+            stripped = line.strip()
+            lower = stripped.lower()
+            if lower.startswith((".if ", ".ifdef ", ".ifndef ")):
+                directive, _, argument = stripped.partition(" ")
+                parent = active()
+                if not parent:
+                    cond = False
+                elif lower.startswith(".ifdef "):
+                    cond = argument.strip() in constantes
+                elif lower.startswith(".ifndef "):
+                    cond = argument.strip() not in constantes
+                else:
+                    cond = _evaluar_condicion(argument, constantes, number)
+                stack.append({"parent": parent, "active": parent and cond, "else": False})
+            elif lower == ".else":
+                if not stack or stack[-1]["else"]:
+                    raise AssemblerError(number, ".else without a matching .if")
+                frame = stack[-1]
+                frame["else"] = True
+                frame["active"] = frame["parent"] and not frame["active"]
+            elif lower == ".endif":
+                if not stack:
+                    raise AssemblerError(number, ".endif without a matching .if")
+                stack.pop()
+            elif lower.startswith(".rept "):
+                depth = 1
+                end = index + 1
+                while end < len(chunk) and depth:
+                    inner = chunk[end].strip().lower()
+                    if inner.startswith(".rept "):
+                        depth += 1
+                    elif inner == ".endr":
+                        depth -= 1
+                    end += 1
+                if depth:
+                    raise AssemblerError(number, ".rept without .endr")
+                if active():
+                    try:
+                        count = int(stripped.split(None, 1)[1], 0)
+                    except ValueError as exc:
+                        raise AssemblerError(number, "invalid .rept count") from exc
+                    if not 0 <= count <= 255:
+                        raise AssemblerError(number, ".rept count must be 0..255")
+                    for _ in range(count):
+                        process(chunk[index + 1 : end - 1], number + 1)
+                index = end
+                continue
+            elif lower in (".endr",):
+                raise AssemblerError(number, ".endr without .rept")
+            elif active():
+                output.append(line)
+                match = re.match(r"^\s*([A-Za-z_]\w*)\s*:", line)
+                if match:
+                    constantes.setdefault(match.group(1), 1)
+                match = re.match(r"^\s*\.equ\s+([A-Za-z_]\w*)\s*,\s*(.+)$", line, re.IGNORECASE)
+                if match:
+                    name, value = match.group(1), match.group(2).strip()
+                    try:
+                        constantes[name] = int(value, 0)
+                    except ValueError:
+                        constantes.setdefault(name, 1)
+            index += 1
+
+    process(lines, 1)
+    if stack:
+        raise AssemblerError(len(lines), "unterminated .if (missing .endif)")
+    return "\n".join(output)
+
+
 def ensamblar(
     texto_fuente: str,
     base_dir: str | None = None,
@@ -988,6 +1109,7 @@ def ensamblar(
     ``base_dir`` is used to resolve ``.include`` paths.
     """
     texto_fuente = _preprocesar(texto_fuente, base_dir)
+    texto_fuente = _condicionales(texto_fuente)
     # A UTF-8 BOM (e.g. if the source was saved with a BOM) is not part of the
     # code: it is discarded so as not to corrupt the first mnemonic.
     texto_fuente = texto_fuente.removeprefix("\ufeff")

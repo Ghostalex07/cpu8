@@ -218,6 +218,9 @@ link:
 	$(PYTHON) $(TOOLS_DIR)/link.py $(ARGS)
 
 ## --- Source tarball of the current commit (release/packaging aid) ---
+site:
+	$(PYTHON) -m http.server -d ../docs/site $(if $(PORT),$(PORT),8000)
+
 dist: dirs
 	@version=$$(git describe --tags --always --dirty); \
 	tar=$(BUILD)/cpu8-$$version.tar.gz; \
@@ -456,14 +459,16 @@ formal: dirs
 clean:
 	rm -rf $(BUILD) $(FORMAL_DIR)/*/ $(FPGA_DIR)/program.hex
 
-.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug console bench profile ide link fuzz dist \
+.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug console bench profile ide link fuzz dist site \
 	pytools lint docs docs-check difftest difftest-long regress regress-update verilator \
-	coverage vlint vlint-top fmt fmt-check fpga fpga-check fpga-repro release-assets formal clean help check
+	coverage vlint vlint-top fmt fmt-check fpga fpga-check fpga-repro release-assets formal clean help check verify
 
 ## --- Full local battery: the CI test job (fmt, formal, FPGA and coverage are separate) ---
 check: COUNT = 150
 check: SEED = 1
 check: vlint vlint-top modtests progtests irqtest verilator pytools difftest regress docs-check lint
+
+verify: check coverage formal fpga-repro
 
 help:
 	@echo "make test                          (modules + demo programs + irq)"
@@ -488,8 +493,10 @@ help:
 	@echo "make profile [ARGS=...]            (hottest program counters and cycles)"
 	@echo "make fuzz [ARGS=...]               (invariant fuzzing of the ISS)"
 	@echo "make ide [ARGS='--port 9000']      (local web IDE at http://127.0.0.1:8000)"
+	@echo "make verify                        (check + coverage + formal + FPGA reproduction)"
 	@echo "make link ARGS='a.asm b.asm -o app.hex' (source-level linker)"
 	@echo "make dist                          (source tarball + SHA-256 of HEAD)"
+	@echo "make site                           serve the static landing page"
 	@echo "make pytools                       (pytest: assembler, ISA table, disassembler, ISS, debugger, reports)"
 	@echo "make lint                          (ruff: lint of the Python code)"
 	@echo "make docs                          (regenerates docs/OPCODES.md from the ISA table)"

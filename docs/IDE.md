@@ -19,7 +19,7 @@ expose it on a public interface (`--host 0.0.0.0` is possible but your choice).
   one of the demos from the example selector; **Save .asm** downloads the
   editor contents.
 - **Assemble & load** with the real `asm/assembler.py`; errors are shown with
-  the assembler line message.
+  the assembler line message and the failing line number in the status bar.
 - **Step**, **step over** a `CALL`, step ten instructions, or **run** until
   `HLT`/the instruction cap.
 - **Breakpoints** by label, `L_00xx`, `0xNN`, `$NN` or decimal address, with an
@@ -37,6 +37,9 @@ expose it on a public interface (`--host 0.0.0.0` is possible but your choice).
   for experimenting with self-modifying code).
 - **Save/load a session** as JSON (source, breakpoints and watchpoints), in
   addition to opening and saving `.asm` files.
+- **History and rewind**: every step records a snapshot (registers, flags, memory
+  and output); **◀ Rewind** restores the previous one, so you can back out of a
+  wrong branch without resetting the program.
 - **Reset** the simulator without reassembling.
 
 Includes are resolved relative to `cpu8/programs`, so `lib/uart_tx.inc` and

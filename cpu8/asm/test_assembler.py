@@ -686,3 +686,27 @@ def test_una_constante_no_puede_ser_base_indexada() -> None:
 def test_org_no_admite_direcciones_negativas() -> None:
     with pytest.raises(assembler.AssemblerError, match="out of range 0..255"):
         asm(".org -1\n")
+
+
+def test_condicional_if_y_else() -> None:
+    assert asm(".equ DEBUG, 0\n.if DEBUG\n.db 1\n.else\n.db 2\n.endif\n") == [2]
+    assert asm(".equ DEBUG, 1\n.if DEBUG\n.db 1\n.else\n.db 2\n.endif\n") == [1]
+    assert asm(".ifdef DEBUG\n.db 1\n.endif\n") == []
+    assert asm(".equ DEBUG, 1\n.ifdef DEBUG\n.db 1\n.endif\n") == [1]
+    assert asm(".equ DEBUG, 1\n.ifndef DEBUG\n.db 1\n.else\n.db 2\n.endif\n") == [2]
+
+
+def test_condicional_if_comparaciones_y_negacion() -> None:
+    assert asm(".equ LEVEL, 3\n.if LEVEL == 3\n.db 0xAA\n.endif\n") == [0xAA]
+    assert asm(".equ LEVEL, 3\n.if LEVEL != 3\n.db 0xAA\n.endif\n") == []
+    assert asm(".equ FLAG, 1\n.if !FLAG\n.db 0xAA\n.endif\n") == []
+
+
+def test_rept_repite_bloques() -> None:
+    assert asm(".rept 3\nNOP\n.endr\n") == [0x20, 0x20, 0x20]
+    assert asm(".rept 0\n.db 0xAA\n.endr\n") == []
+
+
+def test_condicional_sin_endif_es_error() -> None:
+    with pytest.raises(assembler.AssemblerError, match="missing .endif"):
+        asm(".if 1\nNOP\n")

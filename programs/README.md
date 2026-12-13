@@ -11,7 +11,8 @@ Reusable assembly routines live in `lib/`:
 | `uart_tx.inc` | `uart_putchar` (waits for `tx_busy`) |
 | `uart_rx.inc` | `uart_getchar` (waits for `rx_ready`) |
 | `stdio.inc` | `puts`, `puthex`, `putcrlf` over the UART |
-| `console0.inc` | `puts0`, `puthex0`, `putcrlf0` over output port 0 (halt-based demos) |
+| `console0.inc` | `puts0`, `puthex0`, `puthex16_0`, `putdec0`, `putcrlf0` over output port 0 (halt-based demos) |
+| `math.inc` | `mul8` (A×B → A low, B high), `div8` (A÷B → A quotient, B remainder), `delay` |
 
 Include them with `.include "lib/<name>.inc"`; the assembler resolves the path
 relative to the including file.
@@ -46,6 +47,7 @@ make wave PROG=programs/countdown  # Opens GTKWave
 | `libtest.asm` | Memory helpers from `lib/mem.inc` | Fills a block with `memset`, copies it with `memcpy` and prints the copy; halt-based, compared by `make progtests`. |
 | `hello.asm` | Serial hello world for the loader | Assembled at `0x00B0`, prints `Hello from cpu8!` via `lib/uart_tx.inc`; load it with the monitor (`load --origin 0xB0 --verify`) and run it with `G`. |
 | `strtest.asm` | String library smoke test | Prints a message and its length (`0D`) to port 0 using `lib/string.inc` and `lib/console0.inc`; halt-based, compared by `make progtests`. |
+| `mathtest.asm` | Math library smoke test | Prints `002A` for 7×6 and `0E 02` for 100÷7 using `lib/math.inc` and `lib/console0.inc`; halt-based, compared by `make progtests`. |
 | `multiply.asm` | Multiplication by repeated addition | Algorithm with loops and an accumulator. |
 | `muldiv.asm` | Hardware `MUL`/`DIV` (Phase 9) | Multiplication, overflow (`C=1`), division and division by zero (`C=1`). |
 | `inout.asm` | `IN` input and port output `OUT n, rd` (Phase 9) | Reads the input port and writes to ports 0/1/2. |

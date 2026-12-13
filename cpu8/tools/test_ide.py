@@ -209,3 +209,27 @@ def test_ide_conditional_breakpoint_watchpoints_and_terminal():
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_ide_rewind_history_and_assembler_error_line():
+    server, base = _server()
+    try:
+        status, state = _post(base, "/api/load", {"source": ide.DEFAULT_SOURCE})
+        assert status == 200
+        assert state["history_length"] == 1
+        for _ in range(3):
+            status, state = _post(base, "/api/step", {"steps": 1})
+            assert status == 200
+        assert state["history_length"] == 4
+        assert state["registers"]["PC"] == 2
+        status, rewound = _post(base, "/api/rewind", {})
+        assert status == 200
+        assert rewound["registers"]["PC"] == 3
+        assert rewound["history_length"] == 3
+
+        status, error = _post(base, "/api/load", {"source": "        NOPE A\n"})
+        assert status == 400
+        assert error["line"] == 1
+    finally:
+        server.shutdown()
+        server.server_close()

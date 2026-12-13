@@ -59,3 +59,17 @@ Test-only dependencies are `pytest` and `ruff` (see
 - a scheduled long differential fuzz job.
 
 A release is cut only after that matrix is green for the tagged commit.
+
+## Container image and project site
+
+`Dockerfile.dev` builds a development image with the same CI tool pins:
+
+```bash
+docker build -f Dockerfile.dev -t cpu8-dev .
+docker run --rm -it -v "$PWD:/work" cpu8-dev make verify
+```
+
+The static landing page lives in `docs/site/`; preview it locally with
+`make site` (or `python3 -m http.server -d docs/site 8080`). It is plain HTML
+with no build step, so it can also be published with any static host by
+uploading that directory.

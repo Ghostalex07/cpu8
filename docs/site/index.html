@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cpu8 — an 8-bit CPU you can understand</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b1017; --panel:#121a26; --line:#243247;
+          --ink:#dbe7f5; --dim:#8fa1b8; --accent:#5cc8ff; --green:#7ee787; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:16px/1.55 ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  header { padding:64px 24px 40px; text-align:center;
+           background:radial-gradient(circle at 50% 0, #16324a 0, transparent 60%); }
+  h1 { font-size:clamp(36px, 6vw, 64px); margin:0 0 8px; letter-spacing:-2px; }
+  h1 span { color:var(--accent); }
+  .tag { color:var(--dim); font-size:clamp(16px, 2.2vw, 22px); margin:0 auto; max-width:720px; }
+  .badges { margin-top:18px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  .badge { border:1px solid var(--line); background:var(--panel); border-radius:999px;
+           padding:4px 12px; font-size:13px; color:var(--dim); }
+  main { max-width:1080px; margin:0 auto; padding:8px 24px 72px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  .card h3 { margin:0 0 6px; font-size:16px; color:var(--accent); }
+  .card p { margin:0; color:var(--dim); font-size:14px; }
+  .cta { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin:28px 0 8px; }
+  .button { display:inline-block; padding:10px 18px; border-radius:8px;
+            border:1px solid var(--accent); background:#123449; color:var(--ink); }
+  .button.alt { border-color:var(--line); background:var(--panel); }
+  h2 { margin:52px 0 14px; font-size:22px; }
+  pre { background:#080c12; border:1px solid var(--line); border-radius:10px;
+        padding:16px; overflow:auto; font:14px/1.5 ui-monospace, monospace; color:#c9d7e8; }
+  .ok { color:var(--green); }
+  footer { border-top:1px solid var(--line); padding:24px; text-align:center;
+           color:var(--dim); font-size:13px; }
+  .flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; }
+  .step { border-left:2px solid var(--accent); padding:6px 12px; color:var(--dim); font-size:14px; }
+  .step b { display:block; color:var(--ink); font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>cpu8<span>.</span></h1>
+  <p class="tag">A complete 8-bit computer you can read in an afternoon:
+     ISA, assembler, simulator, debugger, web IDE, FPGA and formal proofs.</p>
+  <div class="badges">
+    <span class="badge">iCE40HX1K · 1273/1280 LCs</span>
+    <span class="badge">26.01 MHz</span>
+    <span class="badge">99.6 % line coverage</span>
+    <span class="badge">10 formal proofs</span>
+    <span class="badge">1033 tests</span>
+  </div>
+  <div class="cta">
+    <a class="button" href="https://github.com/Ghostalex07/cpu8">View on GitHub</a>
+    <a class="button alt" href="https://github.com/Ghostalex07/cpu8/blob/main/docs/TUTORIAL.md">Start the tutorial</a>
+    <a class="button alt" href="https://github.com/Ghostalex07/cpu8/releases">Releases</a>
+  </div>
+</header>
+<main>
+  <h2>Why cpu8?</h2>
+  <div class="grid">
+    <div class="card"><h3>Small enough to understand</h3>
+      <p>A 256-byte address space, four 8-bit registers and a nine-state control FSM.
+         Every instruction is documented in <code>docs/ISA.md</code>.</p></div>
+    <div class="card"><h3>Real hardware path</h3>
+      <p>Yosys and nextpnr build a bitstream for the iCEstick. UART, timer, watchdog,
+         DMA and a serial monitor are implemented in RTL.</p></div>
+    <div class="card"><h3>Software that matches</h3>
+      <p>Assembler with macros, includes and conditionals, a source linker,
+         an ISS, a debugger, a cycle benchmark and a profiler.</p></div>
+    <div class="card"><h3>Verified, not just simulated</h3>
+      <p>Differential fuzzing, invariant fuzzing, coverage gates and ten formal
+         proofs (ALU, control, DMA, PC, regfile, timer, UART TX, watchdog).</p></div>
+  </div>
+
+  <h2>Thirty-second tour</h2>
+  <pre><code>$ make test                 <span class="ok"># assembler + ISS unit tests</span>
+$ make ide                  <span class="ok"># http://127.0.0.1:8000</span>
+$ make debug PROG=programs/countdown.hex
+$ make console ARGS="load programs/hello.hex --origin 0xB0 --verify"
+$ make bench                <span class="ok"># cycles and CPI of the demos</span>
+$ make formal               <span class="ok"># ten proofs</span></code></pre>
+
+  <h2>From source to silicon</h2>
+  <div class="flow">
+    <div class="step"><b>Assemble</b>macros, includes, .if, .rept</div>
+    <div class="step"><b>Link</b>.global / .extern modules</div>
+    <div class="step"><b>Simulate</b>ISS + debugger + web IDE</div>
+    <div class="step"><b>Synthesize</b>Yosys + nextpnr + icepack</div>
+    <div class="step"><b>Flash</b>make flash (iceprog)</div>
+  </div>
+
+  <h2>Documentation</h2>
+  <div class="grid">
+    <div class="card"><h3><a href="https://github.com/Ghostalex07/cpu8/blob/main/docs/TUTORIAL.md">Tutorial</a></h3>
+      <p>From zero to a running program, the IDE, the monitor and the FPGA.</p></div>
+    <div class="card"><h3><a href="https://github.com/Ghostalex07/cpu8/blob/main/cpu8/docs/ISA.md">ISA reference</a></h3>
+      <p>Opcodes, flags, addressing, interrupts, DMA and directives.</p></div>
+    <div class="card"><h3><a href="https://github.com/Ghostalex07/cpu8/blob/main/docs/IDE.md">Web IDE</a></h3>
+      <p>Breakpoints, watchpoints, terminal, memory editor and sessions.</p></div>
+    <div class="card"><h3><a href="https://github.com/Ghostalex07/cpu8/blob/main/docs/CONSOLE.md">Console &amp; loader</a></h3>
+      <p>Load, verify, peek, dump and run programs over the serial monitor.</p></div>
+    <div class="card"><h3><a href="https://github.com/Ghostalex07/cpu8/blob/main/docs/ARCHITECTURE.md">Architecture</a></h3>
+      <p>Datapath, control FSM, memory map, peripherals and debugger.</p></div>
+    <div class="card"><h3><a href="https://github.com/Ghostalex07/cpu8/blob/main/docs/PACKAGING.md">Packaging</a></h3>
+      <p>Release assets, toolchain pins, CI matrix and distribution tarball.</p></div>
+  </div>
+</main>
+<footer>cpu8 · MIT licensed · built with Verilog, Python and a lot of tests.</footer>
+</body>
+</html>

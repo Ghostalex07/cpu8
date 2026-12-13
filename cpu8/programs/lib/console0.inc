@@ -45,5 +45,44 @@ putcrlf0:
         OUT 0, A
         RET
 
+; Prints A as exactly three decimal digits (000..255), leading zeros included.
+putdec0:
+        PUSH B
+        PUSH C
+        LDI B, 100
+        CALL putdec0_digit
+        LDI B, 10
+        CALL putdec0_digit
+        ADDI A, 0x30
+        OUT 0, A
+        POP C
+        POP B
+        RET
+
+putdec0_digit:
+        LDI C, 0
+putdec0_sub:
+        CMP A, B
+        JNC putdec0_print
+        SUB A, B
+        INC C
+        JMP putdec0_sub
+putdec0_print:
+        MOV D, A
+        MOV A, C
+        ADDI A, 0x30
+        OUT 0, A
+        MOV A, D
+        RET
+
+; Prints A:B as four hex digits (A = low byte, B = high byte).
+puthex16_0:
+        PUSH A
+        MOV A, B
+        CALL puthex0
+        POP A
+        CALL puthex0
+        RET
+
 hex0_digits:
         .db "0123456789ABCDEF", 0

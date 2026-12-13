@@ -1,0 +1,29 @@
+# Development and CI toolchain for cpu8.
+#
+# Build:
+#   docker build -f Dockerfile.dev -t cpu8-dev .
+# Run (mount the checkout so edits are visible):
+#   docker run --rm -it -v "$PWD:/work" cpu8-dev
+#
+# The image carries the same Python and FPGA tool versions as CI.  It is a
+# convenience environment; the repository itself remains dependency-free.
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential ca-certificates git make python3 python3-pip python3-venv \
+        iverilog verilator curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY .github/requirements-ci.txt /tmp/requirements-ci.txt
+COPY .github/requirements-fpga.txt /tmp/requirements-fpga.txt
+COPY .github/requirements-formal.txt /tmp/requirements-formal.txt
+RUN python3 -m venv /opt/venv \
+    && /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements-ci.txt \
+    && /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements-fpga.txt \
+    && /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements-formal.txt
+
+ENV PATH="/opt/venv/bin:${PATH}"
+WORKDIR /work
+
+CMD ["bash"]

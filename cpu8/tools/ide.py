@@ -52,9 +52,10 @@ class TrackedDebugger(Debugger):
     ``PUSH``/``RET`` are not calls and are intentionally not tracked.
     """
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args, on_step=None, **kwargs) -> None:
         self.call_stack: list[dict] = []
         self.watch_log: list[dict] = []
+        self.on_step = on_step
         super().__init__(*args, **kwargs)
 
     def reset(self) -> None:
@@ -93,6 +94,8 @@ class TrackedDebugger(Debugger):
         elif opcode == 0xF1 and self.call_stack:  # RET
             self.call_stack.pop()
         super()._step_one()
+        if self.on_step is not None:
+            self.on_step()
 
 
 def _parse_address(text: str, labels: dict[str, int]) -> int:
@@ -120,6 +123,8 @@ class Session:
         self.labels: dict[str, int] = {}
         self.listing: list[tuple[int, list[int], str]] = []
         self.input_queue: bytearray = bytearray()
+        self.history: list[dict] = []
+        self.history_limit = 200
         self.dbg = TrackedDebugger([], out=lambda _message: None)
         self.load(DEFAULT_SOURCE)
 
@@ -143,14 +148,20 @@ class Session:
         self.labels = dict(labels)
         self.listing = listing
         self.input_queue.clear()
-        self.dbg = TrackedDebugger(self.data, self.labels, out=lambda _m: None)
+        self.history = []
+        self.dbg = TrackedDebugger(
+            self.data, self.labels, out=lambda _m: None, on_step=self._record
+        )
         self._install_input()
+        self._record()
         return self.state()
 
     def reset(self) -> dict:
         self.dbg.reset()
         self.input_queue.clear()
+        self.history = []
         self._install_input()
+        self._record()
         return self.state()
 
     def send_input(self, text: str) -> dict:
@@ -207,6 +218,56 @@ class Session:
             if address + offset > 0xFF:
                 raise ValueError("write runs past the end of memory")
             self.dbg.iss.mem[address + offset] = int(value) & 0xFF
+        self._record()
+        return self.state()
+
+    # ---- snapshots -----------------------------------------------------
+    def _record(self) -> None:
+        dbg = self.dbg
+        iss = dbg.iss
+        self.history.append(
+            {
+                "regs": list(iss.regs),
+                "flags": [iss.fz, iss.fc, iss.fn, iss.fv, iss.fi],
+                "SP": iss.SP,
+                "PC": iss.PC,
+                "IR": iss.IR,
+                "halted": iss.halted,
+                "mem": list(iss.mem),
+                "outs": list(iss.outs),
+                "cycles": dbg.cycles,
+                "retired": dbg.retired,
+                "call_stack": [dict(frame) for frame in dbg.call_stack],
+                "watch_log": [dict(entry) for entry in dbg.watch_log],
+            }
+        )
+        if len(self.history) > self.history_limit:
+            del self.history[0]
+
+    def rewind(self, index: int | None = None) -> dict:
+        if not self.history:
+            return self.state()
+        if index is None:
+            index = len(self.history) - 2
+        if index < 0:
+            index += len(self.history)
+        index = max(0, min(index, len(self.history) - 1))
+        snap = self.history[index]
+        dbg = self.dbg
+        iss = dbg.iss
+        iss.regs[:] = snap["regs"]
+        iss.fz, iss.fc, iss.fn, iss.fv, iss.fi = snap["flags"]
+        iss.SP = snap["SP"]
+        iss.PC = snap["PC"]
+        iss.IR = snap["IR"]
+        iss.halted = snap["halted"]
+        iss.mem[:] = snap["mem"]
+        iss.outs[:] = snap["outs"]
+        dbg.cycles = snap["cycles"]
+        dbg.retired = snap["retired"]
+        dbg.call_stack = [dict(frame) for frame in snap["call_stack"]]
+        dbg.watch_log = [dict(entry) for entry in snap["watch_log"]]
+        self.history = self.history[: index + 1]
         return self.state()
 
     # ---- snapshot ------------------------------------------------------
@@ -264,6 +325,20 @@ class Session:
             "halted": iss.halted,
             "steps": dbg.retired,
             "cycles": dbg.cycles,
+            "history_length": len(self.history),
+            "can_rewind": len(self.history) > 1,
+            "history": [
+                {
+                    "index": index,
+                    "pc": snap["PC"],
+                    "cycles": snap["cycles"],
+                    "steps": snap["retired"],
+                    "opcode": snap["mem"][snap["PC"]],
+                }
+                for index, snap in enumerate(
+                    self.history[-40:], start=max(0, len(self.history) - 40)
+                )
+            ],
             "cpi": cpi,
             "breakpoints": sorted(dbg.breakpoints),
             "breakpoint_list": [
@@ -338,6 +413,12 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(200, SESSION.run(body.get("steps", 10_000)))
                 elif self.path == "/api/reset":
                     self._json(200, SESSION.reset())
+                elif self.path == "/api/rewind":
+                    index = body.get("index")
+                    self._json(
+                        200,
+                        SESSION.rewind(None if index is None else int(index)),
+                    )
                 elif self.path == "/api/breakpoint":
                     self._json(
                         200,
@@ -372,7 +453,12 @@ class Handler(BaseHTTPRequestHandler):
                         self._json(200, SESSION.load(text))
                 else:
                     self._json(404, {"ok": False, "error": "not found"})
-        except (ValueError, AssemblerError) as exc:
+        except AssemblerError as exc:
+            self._json(
+                400,
+                {"ok": False, "error": str(exc), "line": getattr(exc, "num_linea", None)},
+            )
+        except ValueError as exc:
             self._json(400, {"ok": False, "error": str(exc)})
         except Exception as exc:  # pragma: no cover - last-resort guard
             self._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
@@ -442,6 +528,7 @@ INDEX_HTML = """<!doctype html>
       <button onclick="step(10)">Step ×10</button>
       <button onclick="run()">Run</button>
       <button onclick="reset()">Reset</button>
+      <button onclick="rewind()">◀ Rewind</button>
     </div>
     <div class="row">
       <button onclick="saveAsm()">Save .asm</button>
@@ -537,7 +624,8 @@ function render(s) {
     '<b>N</b><span>' + f.N + '</span><b>V</b><span>' + f.V + '</span>' +
     '<b>I</b><span>' + f.I + '</span><b>cycles</b><span>' + s.cycles + '</span>' +
     '<b>CPI</b><span>' + (s.cpi || '-') + '</span><b>halted</b><span>' +
-      (s.halted ? 'yes' : 'no') + '</span></div>';
+      (s.halted ? 'yes' : 'no') + '</span>' +
+    '<b>history</b><span>' + s.history_length + '</span></div>';
   outputEl.textContent = s.output_text + '\\n\\n' +
     s.output.map(o => hex(o.byte) + '→' + o.port).join(' ');
   terminalEl.textContent = s.terminal_text || '';
@@ -622,6 +710,10 @@ async function run() {
 }
 async function reset() {
   try { render(await api('/api/reset', {})); }
+  catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
+}
+async function rewind() {
+  try { render(await api('/api/rewind', {})); }
   catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
 }
 async function addBreakpoint(condition) {
