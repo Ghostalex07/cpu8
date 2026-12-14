@@ -233,3 +233,25 @@ def test_ide_rewind_history_and_assembler_error_line():
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_ide_tutorial_lessons_and_checker():
+    server, base = _server()
+    try:
+        with urllib.request.urlopen(base + "/api/tutorial", timeout=5) as response:
+            payload = json.load(response)
+        assert [lesson["id"] for lesson in payload["lessons"]] == [1, 2, 3]
+        status, result = _post(
+            base,
+            "/api/tutorial/check",
+            {"id": 1, "source": "        LDI A, 0x2A\n        OUT A\n        HLT\n"},
+        )
+        assert status == 200
+        assert result["ok"] is True
+        assert result["output"] == [0x2A]
+        status, result = _post(base, "/api/tutorial/check", {"id": 1, "source": "        HLT\n"})
+        assert status == 200
+        assert result["ok"] is False
+    finally:
+        server.shutdown()
+        server.server_close()

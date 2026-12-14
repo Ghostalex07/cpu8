@@ -40,6 +40,11 @@ expose it on a public interface (`--host 0.0.0.0` is possible but your choice).
 - **History and rewind**: every step records a snapshot (registers, flags, memory
   and output); **◀ Rewind** restores the previous one, so you can back out of a
   wrong branch without resetting the program.
+- **Timeline**: a slider over the recorded history; moving it calls the same
+  rewind API and shows the step and cycle count at that point.
+- **Guided lessons**: three checked exercises (output, `DJNZ` loop and the math
+  library) with a starter program, expected output and an inline checker backed
+  by `tools/tutorial.py`.
 - **Reset** the simulator without reassembling.
 
 Includes are resolved relative to `cpu8/programs`, so `lib/uart_tx.inc` and
@@ -62,6 +67,8 @@ The page is a thin client over JSON endpoints:
 | `POST` | `/api/watch` | `{"target": "@0x80", "enabled": true}` | add/remove a watchpoint |
 | `POST` | `/api/input` | `{"text": "H"}` | queue bytes for the simulated UART input |
 | `POST` | `/api/write` | `{"address": 128, "values": [1, 2]}` | patch memory |
+| `GET` | `/api/tutorial` | – | lesson list with starters and solutions |
+| `POST` | `/api/tutorial/check` | `{"id": 1, "source": "..."}` | assemble, run and compare the output |
 | `POST` | `/api/example` | `{"name": "countdown"}` | load a demo source |
 
 Assembly and validation failures return HTTP 400 with

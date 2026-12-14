@@ -75,8 +75,25 @@ Edit, assemble and step. Useful details:
 - **Breakpoints**: type a label (`loop`), `L_0002`, `0x02` or `$02`.
 - **Step over** executes a whole `CALL`/`RET`.
 - The state panel shows cycles and CPI from `tools/debugger.py`.
+- The **timeline** slider walks back through the recorded history and shows the
+  step and cycle count at each point.
+- **Guided lesson** loads a starter program, checks your answer against the
+  expected output and reports what the program actually printed.
 - **Memory** edits are volatile; **Reset** restores the assembled image.
 - The API is documented in [`IDE.md`](IDE.md).
+
+### Guided lessons
+
+The IDE includes three checked lessons (output, counted loop and the math
+library). Pick one under **Guided lesson**, press **Load starter**, edit the
+program and press **Check answer**. The same lessons run from the terminal:
+
+```bash
+make tutorial                 # list
+make tutorial ARGS="show 2"
+make tutorial ARGS="solution 2"
+make tutorial ARGS="check 2 myloop.asm"
+```
 
 ## 5. Split a program into modules
 

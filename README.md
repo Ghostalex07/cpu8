@@ -138,6 +138,7 @@ make console     # host console for the serial monitor/loader
 make bench       # cycle cost and CPI of the halting demos
 make profile     # hottest program counters of the halting demos
 make ide         # local web IDE (assemble, breakpoints, step, inspect) at 127.0.0.1:8000
+make tutorial    # guided lessons with checked answers (also in the IDE)
 make link ARGS='a.asm b.asm -o app.hex'  # source-level multi-file linker
 make dist        # source tarball + SHA-256 of HEAD
 make verify      # check + coverage + formal + FPGA reproduction
@@ -262,7 +263,7 @@ Everything is pure Python (standard library) except the optional Verilog tools:
 
 | Tool | Command | What it does |
 |---|---|---|
-| Web IDE | `make ide` | Edit/assemble, breakpoints (conditional), watchpoints, step/step-over, rewind, cycles, call stack, memory editor, UART terminal |
+| Web IDE | `make ide` | Edit/assemble, conditional breakpoints, watchpoints, step/step-over, timeline/rewind, guided lessons, cycles, call stack, memory editor, UART terminal |
 | Debugger | `make debug PROG=...` | Terminal step/breakpoints/watchpoints with labels and disassembly |
 | Linker | `make link ARGS='a.asm b.asm -o app.hex'` | Joins modules, resolves `.global`/`.extern`, writes a symbol map |
 | Assembler | `make asm FILE=...` | Macros, includes, `.if`/`.rept` and a symbol table |

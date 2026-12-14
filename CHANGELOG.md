@@ -3,6 +3,18 @@
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Changes are grouped under *Unreleased* until a tag is cut.
 
+## [2.1.0] - 2026-12-14
+
+### Added
+
+- **Interactive tutorial**: `make tutorial` (and the **Guided lesson** panel in
+  the web IDE) ships three checked exercises — first output, a `DJNZ` loop and
+  a call into the maths library. `tools/tutorial.py` assembles each answer,
+  runs it on the ISS and compares the port-0 bytes with the expected trace.
+- **IDE timeline**: the IDE keeps up to 200 execution snapshots and exposes a
+  slider (plus the existing rewind button) to move through steps and cycles,
+  with the source panel following the restored PC.
+
 ## [2.0.0] - 2026-12-13
 
 ### Added

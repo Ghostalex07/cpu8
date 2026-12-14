@@ -29,8 +29,9 @@ and a reorganised documentation index, keeping the same bitstreams as
 `v1.6.0`; `v2.0.0` adds IDE 4.0 (rewind/history and source-level errors),
 conditional assembly (`.if`/`.ifdef`/`.rept`), the math runtime
 (`mul8`/`div8`/`delay`), `make verify`, a static project site and a development
-container. It is still a host-side release with the same bitstreams as
-`v1.6.0`.
+container; `v2.1.0` adds an interactive tutorial (`make tutorial` and the IDE
+Guided lesson panel) and an execution timeline with rewind. It is still a
+host-side release with the same bitstreams as `v1.6.0`.
 
 ## Assets
 
@@ -121,15 +122,15 @@ fails even if it still fits and meets timing.
 5. Commit and push `main`.
 6. Create an **annotated** tag and push it:
    ```bash
-   git tag -a v2.0.0 -m "cpu8 v2.0.0: IDE rewind, conditional assembly and math runtime"
+   git tag -a v2.1.0 -m "cpu8 v2.1.0: interactive tutorial and IDE timeline"
    git push origin main
-   git push origin v2.0.0
+   git push origin v2.1.0
    ```
 7. Create the GitHub release with the assets:
    ```bash
-   gh release create v2.0.0 \
-     --title "cpu8 v2.0.0" \
-     --notes-file /tmp/cpu8-v2.0.0-notes.md \
+   gh release create v2.1.0 \
+     --title "cpu8 v2.1.0" \
+     --notes-file /tmp/cpu8-v2.1.0-notes.md \
      cpu8/build/top.bin \
      cpu8/build/top.bin.sha256 \
      cpu8/build/top_pmod.bin \

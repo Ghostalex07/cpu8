@@ -218,6 +218,9 @@ link:
 	$(PYTHON) $(TOOLS_DIR)/link.py $(ARGS)
 
 ## --- Source tarball of the current commit (release/packaging aid) ---
+tutorial:
+	$(PYTHON) $(TOOLS_DIR)/tutorial.py $(if $(ARGS),$(ARGS),list)
+
 site:
 	$(PYTHON) -m http.server -d ../docs/site $(if $(PORT),$(PORT),8000)
 
@@ -459,7 +462,7 @@ formal: dirs
 clean:
 	rm -rf $(BUILD) $(FORMAL_DIR)/*/ $(FPGA_DIR)/program.hex
 
-.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug console bench profile ide link fuzz dist site \
+.PHONY: all dirs test modtests pmodhex progtests irqtest asm sim wave trace disasm debug console bench profile ide link fuzz dist site tutorial \
 	pytools lint docs docs-check difftest difftest-long regress regress-update verilator \
 	coverage vlint vlint-top fmt fmt-check fpga fpga-check fpga-repro release-assets formal clean help check verify
 
@@ -497,6 +500,7 @@ help:
 	@echo "make link ARGS='a.asm b.asm -o app.hex' (source-level linker)"
 	@echo "make dist                          (source tarball + SHA-256 of HEAD)"
 	@echo "make site                           serve the static landing page"
+	@echo "make tutorial [ARGS=...]            list or check the guided lessons"
 	@echo "make pytools                       (pytest: assembler, ISA table, disassembler, ISS, debugger, reports)"
 	@echo "make lint                          (ruff: lint of the Python code)"
 	@echo "make docs                          (regenerates docs/OPCODES.md from the ISA table)"

@@ -31,6 +31,7 @@ if str(ROOT) not in sys.path:
 from asm.assembler import AssemblerError, ensamblar  # noqa: E402
 from tools.debugger import Debugger  # noqa: E402
 from tools.disasm import desensamblar  # noqa: E402
+from tools import tutorial  # noqa: E402
 
 PROGRAMS = ROOT / "programs"
 
@@ -393,6 +394,8 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/state":
             with SESSION.lock:
                 self._json(200, SESSION.state())
+        elif self.path == "/api/tutorial":
+            self._json(200, {"ok": True, "lessons": tutorial.LESSONS})
         else:
             self._json(404, {"ok": False, "error": "not found"})
 
@@ -443,6 +446,11 @@ class Handler(BaseHTTPRequestHandler):
                         raw = [raw]
                     values = [int(value) for value in raw]
                     self._json(200, SESSION.write_memory(int(body.get("address", 0)), values))
+                elif self.path == "/api/tutorial/check":
+                    self._json(
+                        200,
+                        tutorial.check(int(body.get("id", 0)), str(body.get("source", ""))),
+                    )
                 elif self.path == "/api/example":
                     name = str(body.get("name", ""))
                     examples = {path.stem for path in PROGRAMS.glob("*.asm")}
@@ -516,6 +524,14 @@ INDEX_HTML = """<!doctype html>
 <header><h1>cpu8 web IDE</h1><span>assemble · breakpoints · watchpoints · cycles · UART terminal</span></header>
 <main>
   <section>
+    <h2>Guided lesson</h2>
+    <div class="row">
+      <select id="lesson" onchange="showLesson()"><option value="">choose a lesson…</option></select>
+      <button onclick="loadLesson()">Load starter</button>
+      <button onclick="checkLesson()">Check answer</button>
+    </div>
+    <div id="lessonText" class="listing" style="min-height:0"></div>
+    <div id="lessonResult"></div>
     <h2>Assembly</h2>
     <textarea id="source" spellcheck="false"></textarea>
     <div class="row">
@@ -529,6 +545,11 @@ INDEX_HTML = """<!doctype html>
       <button onclick="run()">Run</button>
       <button onclick="reset()">Reset</button>
       <button onclick="rewind()">◀ Rewind</button>
+    </div>
+    <div class="row">
+      <input id="timeline" type="range" min="0" max="0" value="0" style="flex:1"
+             oninput="seek(this.value)">
+      <span id="timelineLabel">timeline</span>
     </div>
     <div class="row">
       <button onclick="saveAsm()">Save .asm</button>
@@ -613,6 +634,16 @@ function hex(n) { return n.toString(16).toUpperCase().padStart(2, '0'); }
 
 function render(s) {
   const r = s.registers, f = s.flags;
+  const timeline = document.getElementById('timeline');
+  const history = s.history || [];
+  if (history.length) {
+    timeline.min = history[0].index;
+    timeline.max = history[history.length - 1].index;
+    timeline.value = timeline.max;
+    document.getElementById('timelineLabel').textContent =
+      'step ' + history[history.length - 1].steps + ' · ' +
+      history[history.length - 1].cycles + ' cycles';
+  }
   stateEl.innerHTML =
     '<div class="grid">' +
     '<b>A</b><span>' + hex(r.A) + '</span><b>B</b><span>' + hex(r.B) + '</span>' +
@@ -712,6 +743,40 @@ async function reset() {
   try { render(await api('/api/reset', {})); }
   catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
 }
+async function seek(index) {
+  try { render(await api('/api/rewind', {index: parseInt(index)})); }
+  catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
+}
+async function showLesson() {
+  const id = document.getElementById('lesson').value;
+  if (!id) return;
+  const lesson = lessons.find(l => String(l.id) === id);
+  document.getElementById('lessonText').textContent =
+    lesson ? lesson.title + '\n\n' + lesson.prompt : '';
+}
+async function loadLesson() {
+  const id = document.getElementById('lesson').value;
+  if (!id) return;
+  const lesson = lessons.find(l => String(l.id) === id);
+  if (!lesson) return;
+  source.value = lesson.starter;
+  showLesson();
+  statusEl.textContent = 'lesson ' + id + ': starter loaded';
+}
+async function checkLesson() {
+  const id = document.getElementById('lesson').value;
+  if (!id) return;
+  try {
+    const r = await api('/api/tutorial/check', {id: parseInt(id), source: source.value});
+    document.getElementById('lessonResult').innerHTML = r.ok
+      ? '<span class="ok">Correct — output ' + JSON.stringify(r.output) + '</span>'
+      : '<span class="bad">' + (r.error || 'not yet') +
+        (r.output !== undefined ? ' (got ' + JSON.stringify(r.output) +
+          ', expected ' + JSON.stringify(r.expected) + ')' : '') + '</span>';
+  } catch (e) {
+    document.getElementById('lessonResult').innerHTML = '<span class="bad">' + e.message + '</span>';
+  }
+}
 async function rewind() {
   try { render(await api('/api/rewind', {})); }
   catch (e) { statusEl.innerHTML = '<span class="bad">' + e.message + '</span>'; }
@@ -806,6 +871,17 @@ async function openSession(input) {
   await load();
 }
 
+let lessons = [];
+fetch('/api/tutorial').then(r => r.json()).then(t => {
+  lessons = t.lessons || [];
+  const select = document.getElementById('lesson');
+  for (const lesson of lessons) {
+    const option = document.createElement('option');
+    option.value = String(lesson.id);
+    option.textContent = lesson.id + '. ' + lesson.title;
+    select.appendChild(option);
+  }
+});
 fetch('/api/state').then(r => r.json()).then(s => {
   source.value = s.source;
   const select = document.getElementById('examples');
