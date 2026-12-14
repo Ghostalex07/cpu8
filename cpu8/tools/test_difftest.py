@@ -56,3 +56,19 @@ def test_comparar_detects_a_length_mismatch():
     assert not ok
     assert k == 1
     assert "different lengths" in detalle
+
+
+def test_trim_memory_at_limit_skips_only_the_ram_dump():
+    rtl = ["I 00", "END 4096", "M 00 01"]
+    iss = ["I 00", "END 4096", "M 00 02"]
+    rtl2, iss2 = difftest._trim_memory_at_limit(rtl, iss, 4096)
+    assert rtl2 == ["I 00", "END 4096"]
+    assert iss2 == ["I 00", "END 4096"]
+
+
+def test_trim_memory_keeps_the_dump_after_a_real_halt():
+    rtl = ["I 00", "END 1", "M 00 01"]
+    iss = ["I 00", "END 1", "M 00 02"]
+    rtl2, iss2 = difftest._trim_memory_at_limit(rtl, iss, 4096)
+    assert rtl2[-1] == "M 00 01"
+    assert iss2[-1] == "M 00 02"

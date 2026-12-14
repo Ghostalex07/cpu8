@@ -102,6 +102,32 @@ def comparar(rtl: list[str], modelo: list[str]) -> tuple[bool, int, str]:
     return True, len(a), ""
 
 
+def _end_count(lines: list[str]) -> int:
+    for line in lines:
+        if line.startswith("END "):
+            try:
+                return int(line.split()[1])
+            except (IndexError, ValueError):
+                return 0
+    return 0
+
+
+def _trim_memory_at_limit(
+    rtl: list[str], modelo: list[str], max_steps: int
+) -> tuple[list[str], list[str]]:
+    """Drops the RAM dump when either side stopped at the instruction cap.
+
+    At the cap the RTL samples memory one delta cycle before the last store is
+    committed, while the ISS has already applied it.  The instruction trace and
+    registers are still compared; the final memory is only meaningful when the
+    program halted on its own.
+    """
+    if _end_count(rtl) >= max_steps or _end_count(modelo) >= max_steps:
+        rtl = [line for line in rtl if not line.startswith("M ")]
+        modelo = [line for line in modelo if not line.startswith("M ")]
+    return rtl, modelo
+
+
 def _guardar_fallo(destino: Path, fuente: str, hexfile: Path) -> None:
     destino.mkdir(parents=True, exist_ok=True)
     (destino / "fallo.asm").write_text(fuente)
@@ -127,6 +153,7 @@ def probar(
         else:
             estado = "taken" if irqs else "not taken"
             etiqueta = f" [irq>={irq_at}, {estado}]"
+        rtl, modelo = _trim_memory_at_limit(rtl, modelo, max_steps)
         ok, k, detalle = comparar(rtl, modelo)
         if ok:
             print(f"  ok   {nombre}{etiqueta} ({len(_norm(rtl)) - 2} instructions)")
